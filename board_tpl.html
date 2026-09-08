@@ -421,7 +421,11 @@ const SLOT = "\u27e6 uma frase sua sobre por que ESTA empresa — o rascunho nao
 function compor(v, chave){
   const ps = pontos(v, 3);
   const g = (EXP && EXP.git_resumo) || {};
-  const vol = `Across four languages and ${g.repos||10} production repositories I've shipped ${g.commits||1758} commits in ${g.prs||489} merged pull requests, every branch traceable to its ticket.`;
+  // Numeros vem do perfil (git.resumo). Sem eles, a frase de volume nao entra —
+  // e melhor um paragrafo a menos do que um numero inventado.
+  const vol = (g.commits && g.prs && g.repos)
+    ? `Across ${g.repos} production repositories I've shipped ${g.commits} commits in ${g.prs} merged pull requests, every branch traceable to its ticket.`
+    : "";
   const temas = temasDaVaga(v);
   const dominio = temas.includes("adtech")
     ? "The domain overlap is the part I'd point at first: campaign delivery, auction ranking, tracking and the postbacks that come back from partner networks are what I work on every day."
@@ -439,14 +443,14 @@ function compor(v, chave){
   if(chave === "sobre_voce"){
     return [ONDE,
       "", "Most of my work sits where the money is counted: campaign delivery, auction ranking, benefit and grant limits, and the postbacks that come back from partner networks telling you what actually happened.",
-      "", vol,
+      ...(vol ? ["", vol] : []),
       "", "My CS degree is in progress, not finished — everything above was learned shipping.",
       "", rotaFrase(v)].join("\n");
   }
   if(chave === "bom_encaixe"){
     const L = ["Three things from your posting line up with what I actually do."];
     ps.slice(0,3).forEach((p,i) => L.push("", `${i+1}. ${eu(p)}`));
-    if(!ps.length) L.push("", ONDE, "", vol);
+    if(!ps.length) L.push("", ONDE); if(!ps.length && vol) L.push("", vol);
     L.push("", "Where I'm short, I'd rather say it than paper over it: I have two and a half years of professional experience, so if the posting says senior, I'm applying knowing that.");
     return L.join("\n");
   }
