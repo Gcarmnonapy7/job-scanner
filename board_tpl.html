@@ -1,0 +1,992 @@
+<title>Vagas em moeda forte</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:wght@600;700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --paper:#f6f6f3;--surface:#fff;--sunk:#eeeeea;--raise:#fafaf8;
+  --ink:#1b1c19;--ink2:#43453d;--muted:#6c6e64;--line:#e2e2dc;--line2:#cfd0c8;
+  --accent:#0f6b5c;--accent-soft:#e4f0ec;--cost:#a8452c;--cost-soft:#f6e8e3;
+  --v1:#0a463d;--v2:#0f6b5c;--v3:#2a8f7d;--v4:#4aa895;--v5:#7cc4b5;--v6:#c3ded6;
+  --ok:#0ca30c;--warn:#fab219;--sev:#ec835a;--crit:#d03b3b;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#171815;--surface:#1f211d;--sunk:#232620;--raise:#262924;
+  --ink:#eceade;--ink2:#c6c5b8;--muted:#9a9c8f;--line:#2e312b;--line2:#3c4038;
+  --accent:#55bda6;--accent-soft:#1d2f2a;--cost:#d9805f;--cost-soft:#33221c;
+  --v1:#9fd9cb;--v2:#6fc3b0;--v3:#45a794;--v4:#2f8574;--v5:#236155;--v6:#1d423b;
+  --ok:#4cc24c;--warn:#e0a92b;--sev:#e0916f;--crit:#e0655f;
+}}
+:root[data-theme="dark"]{
+  --paper:#171815;--surface:#1f211d;--sunk:#232620;--raise:#262924;
+  --ink:#eceade;--ink2:#c6c5b8;--muted:#9a9c8f;--line:#2e312b;--line2:#3c4038;
+  --accent:#55bda6;--accent-soft:#1d2f2a;--cost:#d9805f;--cost-soft:#33221c;
+  --v1:#9fd9cb;--v2:#6fc3b0;--v3:#45a794;--v4:#2f8574;--v5:#236155;--v6:#1d423b;
+  --ok:#4cc24c;--warn:#e0a92b;--sev:#e0916f;--crit:#e0655f;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--paper);color:var(--ink);font-family:"Source Sans 3","Helvetica Neue",Arial,sans-serif;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:Spectral,Georgia,serif;margin:0;text-wrap:balance}
+button,select,input,textarea{font:inherit;color:inherit}
+.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+.eyebrow{font-family:"JetBrains Mono",monospace;font-size:.63rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* topo */
+.top{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:1px solid var(--line);padding:14px 20px 12px;display:flex;flex-direction:column;gap:12px}
+.trow{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:baseline;gap:12px;min-width:0}
+.brand h1{font-size:1.25rem;font-weight:700}
+.brand .sub{font-size:.8rem;color:var(--muted)}
+.kpis{display:flex;gap:18px;margin-left:auto;flex-wrap:wrap}
+.kpi{display:flex;flex-direction:column;line-height:1.15}
+.kpi b{font-family:"JetBrains Mono",monospace;font-size:1.05rem;font-weight:500}
+.kpi span{font-size:.63rem;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);font-family:"JetBrains Mono",monospace}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+select,input[type=search]{background:var(--surface);border:1px solid var(--line2);border-radius:7px;padding:6px 10px;font-size:.86rem}
+input[type=search]{min-width:200px;flex:1;max-width:320px}
+.chk{display:flex;align-items:center;gap:6px;font-size:.86rem;color:var(--ink2);white-space:nowrap}
+.btn{background:var(--surface);border:1px solid var(--line2);border-radius:7px;padding:6px 12px;font-size:.84rem;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.pri:hover{opacity:.9;color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+
+/* split */
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:0;height:calc(100vh - 108px)}
+.listcol{overflow-y:auto;border-right:1px solid var(--line);padding:4px 0 40px}
+.detail{overflow-y:auto;padding:0 0 40px;background:var(--raise)}
+
+/* linhas */
+.row{display:grid;grid-template-columns:26px 84px 1fr auto;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);cursor:pointer;align-items:start}
+.row:hover{background:var(--surface)}
+.row.on{background:var(--surface);box-shadow:inset 3px 0 0 var(--accent)}
+.row .code{font-family:"JetBrains Mono",monospace;font-size:.7rem;color:var(--muted);padding-top:2px}
+.row .main{min-width:0;display:flex;flex-direction:column;gap:3px}
+.row .tt{font-weight:600;font-size:.92rem;line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.row .meta{font-size:.76rem;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row .right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;padding-top:2px}
+.vdot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
+.pill{font-family:"JetBrains Mono",monospace;font-size:.62rem;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:20px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
+.pill.cur{border-color:var(--accent);color:var(--accent)}
+.pill.brl{border-color:var(--cost);color:var(--cost)}
+.st{font-family:"JetBrains Mono",monospace;font-size:.62rem;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:20px;white-space:nowrap;font-weight:500}
+.st-pendente{background:var(--sunk);color:var(--muted)}
+.st-enviada{background:var(--accent-soft);color:var(--accent)}
+.st-triagem{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.st-entrevista{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.st-oferta{background:var(--ok);color:#fff}
+.st-rejeitada{background:color-mix(in srgb,var(--crit) 15%,transparent);color:var(--crit)}
+.alerta{color:var(--warn);font-weight:600}
+.sel{width:15px;height:15px;accent-color:var(--accent);cursor:pointer;margin-top:3px}
+.empty{padding:60px 24px;text-align:center;color:var(--muted)}
+.over{position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px;overflow-y:auto}
+.modal{background:var(--surface);border:1px solid var(--line);border-radius:12px;max-width:620px;width:100%;padding:24px 26px;display:flex;flex-direction:column;gap:16px;box-shadow:0 18px 60px rgba(0,0,0,.3)}
+.modal h2{font-size:1.15rem}
+.mh{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.gab{display:flex;flex-direction:column;gap:1px;border-top:1px solid var(--line)}
+.gl{display:grid;grid-template-columns:112px 1fr auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.gl .gk{font-family:"JetBrains Mono",monospace;font-size:.6rem;letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
+.gl .gv{font-size:.88rem;overflow-wrap:anywhere;min-width:0}
+.gl .gv a{color:var(--accent)}
+.mini{background:none;border:1px solid var(--line2);border-radius:6px;padding:3px 9px;font-size:.72rem;cursor:pointer;color:var(--muted);white-space:nowrap}
+.mini:hover{border-color:var(--accent);color:var(--accent)}
+.gwarn{background:var(--cost-soft);color:var(--cost);border-radius:7px;padding:9px 12px;font-size:.82rem;line-height:1.5}
+
+/* detalhe */
+.dhead{position:sticky;top:0;background:var(--raise);border-bottom:1px solid var(--line);padding:16px 22px 0;z-index:5}
+.dtitle{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.dtitle h2{font-size:1.15rem;line-height:1.25}
+.dtitle .who{font-size:.85rem;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.codebig{font-family:"JetBrains Mono",monospace;font-size:.78rem;background:var(--sunk);border:1px solid var(--line2);padding:3px 9px;border-radius:6px;cursor:pointer}
+.codebig:hover{border-color:var(--accent);color:var(--accent)}
+.tabs{display:flex;gap:2px}
+.tab{background:none;border:none;border-bottom:2px solid transparent;padding:8px 14px;font-size:.87rem;cursor:pointer;color:var(--muted)}
+.tab.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.dbody{padding:20px 22px;display:flex;flex-direction:column;gap:18px}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.fact{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.fact .k{font-family:"JetBrains Mono",monospace;font-size:.58rem;letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
+.fact .v{font-size:.88rem;font-weight:600;overflow-wrap:anywhere}
+.quote{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:12px 15px;display:flex;flex-direction:column;gap:5px}
+.quote.warn{border-left-color:var(--warn)}
+.quote.crit{border-left-color:var(--crit)}
+.quote .cit{font-size:.9rem;line-height:1.55;color:var(--ink2);font-style:italic;overflow-wrap:anywhere}
+.blk{display:flex;flex-direction:column;gap:9px}
+.blk>h3{font-size:.95rem}
+ul.rz{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:.87rem;color:var(--ink2)}
+.note{font-size:.85rem;color:var(--muted);line-height:1.5;border-left:2px solid var(--line2);padding-left:12px}
+
+/* respostas */
+.qa{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:14px 16px;display:flex;flex-direction:column;gap:9px}
+.qa .qh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.qa .qq{font-weight:600;font-size:.9rem}
+.qa textarea{width:100%;min-height:120px;background:var(--paper);border:1px solid var(--line2);border-radius:7px;padding:11px 13px;font-size:.87rem;line-height:1.6;resize:vertical}
+.acts{display:flex;gap:7px;flex-wrap:wrap}
+.warnbox{background:var(--cost-soft);border-radius:7px;padding:10px 13px;font-size:.83rem;color:var(--cost);line-height:1.5}
+.draft{font-size:.76rem;color:var(--muted);font-style:italic}
+
+/* progresso */
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-family:"JetBrains Mono",monospace;font-size:.6rem;letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
+.field textarea{width:100%;min-height:80px;background:var(--surface);border:1px solid var(--line2);border-radius:7px;padding:10px 12px;font-size:.87rem;resize:vertical}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hist{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.hev{display:grid;grid-template-columns:88px 1fr;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:.83rem}
+.hev .hd{font-family:"JetBrains Mono",monospace;color:var(--muted);font-size:.76rem}
+.timer{display:flex;gap:8px;flex-wrap:wrap}
+.badge{font-size:.76rem;padding:3px 10px;border-radius:20px;font-weight:600}
+.badge.warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.badge.crit{background:color-mix(in srgb,var(--crit) 15%,transparent);color:var(--crit)}
+.badge.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+
+/* avisos */
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:8px;font-size:.86rem;z-index:60;box-shadow:0 6px 24px rgba(0,0,0,.22);max-width:min(560px,92vw)}
+.banner{background:var(--cost-soft);color:var(--cost);padding:8px 20px;font-size:.83rem;border-bottom:1px solid var(--line)}
+@media (prefers-reduced-motion:no-preference){.toast{animation:up .18s ease-out}@keyframes up{from{opacity:0;transform:translate(-50%,8px)}}}
+
+@media (max-width:900px){
+  .split{grid-template-columns:1fr;height:auto}
+  .listcol{border-right:none;border-bottom:1px solid var(--line);max-height:52vh}
+  .detail{background:var(--paper)}
+  .kpis{margin-left:0}
+}
+</style>
+<div id="banner"></div>
+<div id="modal"></div>
+<div class="top">
+  <div class="trow">
+    <div class="brand">
+      <h1>Vagas em moeda forte</h1>
+      <span class="sub" id="sub"></span>
+    </div>
+    <div class="kpis" id="kpis"></div>
+  </div>
+  <div class="filters">
+    <input type="search" id="q" placeholder="buscar título, empresa, código…" aria-label="Buscar">
+    <select id="fv" aria-label="Veredito"></select>
+    <select id="fe" aria-label="Empresa"></select>
+    <select id="fs" aria-label="Situação"></select>
+    <select id="fc" aria-label="Moeda">
+      <option value="">todas as moedas</option>
+      <option value="forte">só moeda forte</option>
+      <option value="a moeda local">só a moeda local</option>
+    </select>
+    <select id="fr" aria-label="Rota">
+      <option value="">as duas rotas</option>
+      <option value="VIAVEL_REMOTO">sem sair do Brasil</option>
+      <option value="VIAVEL_VISTO">com mudança de país</option>
+    </select>
+    <label class="chk"><input type="checkbox" id="fsel"> só selecionadas</label>
+    <button class="btn" id="salvar" disabled>Salvar</button>
+    <button class="btn" id="eu">Meus dados</button>
+    <button class="btn" id="lkin">in</button>
+    <button class="btn" id="lkgh">GitHub</button>
+    <button class="btn" id="exp">Exportar estado</button>
+    <span id="saved" class="eyebrow"></span>
+  </div>
+</div>
+<div class="split">
+  <div class="listcol" id="list"></div>
+  <aside class="detail" id="det"></aside>
+</div>
+
+<script id="vagas" type="text/plain">__VAGAS__</script>
+<script id="banco" type="text/plain">__EXP__</script>
+<script id="dossies" type="text/plain">__DOSSIES__</script>
+<script id="estado" type="text/plain">__ESTADO__</script>
+<script id="meta" type="text/plain">__META__</script>
+<script id="shell" type="text/plain">__SHELL__</script>
+<script>
+/* ============================================================================
+   Board vivo — itens 1 a 4 do plano.
+   O estado do candidato (seleção, situação, datas, notas, respostas) vive no bloco
+   ESTADO, separado do bloco VAGAS que eu regero toda semana. É essa separação
+   que permite eu republicar sem apagar o trabalho dele.
+   ========================================================================== */
+(function(){
+"use strict";
+const $ = s => document.querySelector(s);
+const el = (t,c,x) => { const n=document.createElement(t); if(c)n.className=c; if(x!=null)n.textContent=x; return n; };
+
+const b64bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function ungz(b64){
+  if(!b64) return "";
+  const st = new Blob([b64bytes(b64)]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return await new Response(st).text();
+}
+function b64enc(str){
+  const by = new TextEncoder().encode(str); let s = "";
+  for(let i=0;i<by.length;i+=0x8000) s += String.fromCharCode.apply(null, by.subarray(i,i+0x8000));
+  return btoa(s);
+}
+const dec = s => new TextDecoder().decode(b64bytes(s));
+
+let VAGAS = [], EXP = null, META = {}, ST = {}, IDX = {}, DOS = {};
+let sel = null, aba = "vaga", api = null, dl = null, somenteLeitura = false;
+
+// --- vista (filtros, vaga aberta, aba) ---------------------------------------
+// `artifact.publish()` recarrega TODA aba aberta, esta inclusive — e o boot voltava
+// ao filtro inicial "PRIORIDADE 1" com nenhuma vaga aberta. Efeito para quem usa:
+// marcou a caixinha, a pagina recarregou, a vaga sumiu da lista. Parecia que o board
+// tinha arquivado a vaga. Nao tinha: tinha esquecido onde ele estava.
+// sessionStorage e por-visitante e some com a aba — exatamente o escopo certo para
+// isto, e nunca vai para o documento publicado.
+const VISTA = "board_vista_v1";
+function salvarVista(){
+  try{
+    sessionStorage.setItem(VISTA, JSON.stringify({
+      q:$("#q").value, fv:$("#fv").value, fe:$("#fe").value, fs:$("#fs").value,
+      fc:$("#fc").value, fr:$("#fr").value, fsel:$("#fsel").checked, sel, aba, top:$("#list").scrollTop
+    }));
+  }catch(e){}
+}
+function lerVista(){
+  try{ return JSON.parse(sessionStorage.getItem(VISTA) || "null"); }catch(e){ return null; }
+}
+
+/* ---------- persistência ---------- */
+// Regra do runtime: publicar só depois de o visitante agir, nunca ao carregar, e
+// agrupando edições rápidas numa publicação só. Conflito é rotina (outra aba
+// publicou antes): a view recarrega para a vencedora, sem retentativa.
+let timer = null, publicando = false, sujo = false, rolagem = null, pendentes = 0;
+
+// POR QUE NAO SALVA SOZINHO A CADA CLIQUE
+// `artifact.publish()` recarrega toda aba aberta. Marcar uma vaga e desmarcar em
+// seguida custava DUAS recargas — a pagina piscava a cada caixinha, que foi a
+// reclamacao do candidato e ele tem razao: o custo de gravar aqui nao e de rede, e de
+// atencao. Entao a gravacao virou explicita, com um unico salvamento de seguranca
+// por ociosidade longa para ninguem perder trabalho fechando a aba.
+const OCIOSO = 45000;
+function marcar(){
+  sujo = true; pendentes++;
+  const b = $("#salvar");
+  if(b){ b.disabled = false; b.classList.add("pri"); b.textContent = `Salvar (${pendentes})`; }
+  status("não salvo");
+  clearTimeout(timer); timer = setTimeout(publicar, OCIOSO);
+}
+function limpo(){
+  pendentes = 0; sujo = false;
+  const b = $("#salvar");
+  if(b){ b.disabled = true; b.classList.remove("pri"); b.textContent = "Salvar"; }
+}
+function status(t){ const s=$("#saved"); if(s) s.textContent = t; }
+// aviso honesto: gravar recarrega a pagina, e isso surpreende quem nao sabe.
+function avisoRecarga(){ status("salvo — a página recarrega para sincronizar"); }
+
+// O publish inicial (ferramenta) recebe um FRAGMENTO e embrulha num esqueleto.
+// O auto-publish (capacidade artifact) exige um DOCUMENTO COMPLETO, doctype na
+// frente. Os dois convivem: o shell guardado e sempre o fragmento, e e aqui que
+// ele ganha cabeca e corpo. A partir da primeira gravacao a pagina passa a ser um
+// documento inteiro, e continua sendo ponto fixo de si mesma.
+const CABECA = '<meta charset="utf-8">'
+  + '<meta name="viewport" content="width=device-width,initial-scale=1">'
+  + '<title>Vagas em moeda forte</title>'
+  + '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:wght@600;700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">';
+function enxugar(){
+  // registro sem nenhuma informacao nao precisa viajar dentro do documento.
+  const out = {};
+  for(const [k, v] of Object.entries(ST)){
+    if(v.sel || (v.situacao && v.situacao !== "pendente") || v.nota || v.ver
+       || Object.keys(v.resp || {}).length || (v.hist || []).length) out[k] = v;
+  }
+  return out;
+}
+function montarDoc(){
+  const shell = dec($("#shell").textContent.trim());
+  const est = b64enc(JSON.stringify(enxugar()));
+  const frag = shell
+    .replace("__SHELL__", () => $("#shell").textContent.trim())
+    .replace("__VAGAS__", () => $("#vagas").textContent.trim())
+    .replace("__EXP__",   () => $("#banco").textContent.trim())
+    .replace("__DOSSIES__",() => $("#dossies").textContent.trim())
+    .replace("__META__",  () => $("#meta").textContent.trim())
+    .replace("__ESTADO__",() => est);
+  return "<!doctype html>\n<html><head>" + CABECA + "</head><body>" + frag + "</body></html>";
+}
+
+async function publicar(){
+  clearTimeout(timer);
+  if(!api || publicando || !sujo) return;
+  if(somenteLeitura){ status("somente leitura — use Exportar estado"); return; }
+  publicando = true; status("salvando…");
+  salvarVista();
+  try{
+    await api.publish(montarDoc());
+    limpo(); avisoRecarga();
+  }catch(e){
+    const c = (e && e.code) || "";
+    if(c === "conflict"){ status("outra aba salvou antes — recarregando"); return; }
+    if(c === "not_granted" || c === "not_writer"){ somenteLeitura = true; leituraBanner(); }
+    else status("não salvou: " + (c || "erro"));
+  }finally{ publicando = false; }
+}
+function leituraBanner(){
+  $("#banner").innerHTML = "";
+  const b = el("div","banner","Você está vendo este board como leitor: as marcações não são gravadas. Use Exportar estado para levar o que alterou.");
+  $("#banner").appendChild(b);
+}
+
+/* ---------- estado por vaga ---------- */
+const hoje = () => new Date().toISOString().slice(0,10);
+const VAZIO = {sel:false, situacao:"pendente", em:null, nota:"", resp:{}, hist:[], ver:null};
+// `ler` NAO cria registro; `est` cria, e so deve ser chamada quando algo vai mudar.
+// Antes `linha()` chamava est() em toda linha renderizada: abrir o board uma vez
+// nascia 800 registros vazios, todos publicados dentro do documento.
+const ler = id => ST[id] || VAZIO;
+function est(id){
+  if(!ST[id]) ST[id] = {sel:false, situacao:"pendente", em:null, nota:"", resp:{}, hist:[], ver:null};
+  const e = ST[id];
+  e.resp = e.resp || {}; e.hist = e.hist || [];
+  return e;
+}
+function mudarSituacao(id, nova){
+  const e = est(id);
+  if(e.situacao === nova) return;
+  e.situacao = nova;
+  if(nova !== "pendente" && !e.em) e.em = hoje();
+  if(nova === "enviada") e.em = hoje();
+  e.hist.push({d:hoje(), ev:nova});
+  marcar();
+}
+function diasDesde(d){
+  if(!d) return null;
+  return Math.floor((Date.parse(hoje()) - Date.parse(d)) / 86400000);
+}
+
+/* ---------- composição de rascunho ----------
+   Não há capacidade de a página me chamar (ver dossiê). Então o rascunho é
+   COMPOSTO a partir de dado estruturado: o banco de experiência embutido mais
+   os fatos da própria vaga. É rascunho de verdade, para ele editar — e quando a
+   capacidade de perguntar ao Claude for liberada, é este ponto que troca.       */
+const TEMA_RE = {
+  go:/\bgo\b|golang/i, node:/node|nest|express|javascript/i, typescript:/typescript|\bts\b/i,
+  react:/react|frontend|front.end|next\.?js/i, java:/\bjava\b|jvm|spring|kotlin/i,
+  adtech:/\bads?\b|adtech|advertis|marketing|campaign|attribution|martech|media|dsp|ssp|pixel|tracking|retail media|growth|loyalty|commerce/i,
+  dados:/\bdata\b|etl|pipeline|analytics|warehouse|\bsql\b|postgres/i,
+  arquitetura:/architect|microservice|distributed|scalab|scaling|system design/i,
+  "multi-tenant":/multi.?tenant|\bsaas\b|b2b|platform/i,
+  seguranca:/security|\bauth\b|identity|\biam\b|fraud|risk|compliance|permission/i,
+  incidentes:/incident|on.?call|reliab|debug|troubleshoot|production support/i,
+  performance:/performance|latency|throughput|optimi|\bscale\b/i,
+  aws:/\baws\b|\bs3\b|cloud|infra|kubernetes/i,
+  "api-design":/\bapi\b|\bsdk\b|graphql|\brest\b|endpoint|integration|webhook/i,
+  realtime:/real.?time|stream|websocket|event.driven|\bevents?\b/i,
+  "migracao-legado":/migrat|legacy|rewrite|refactor|modern/i,
+  testes:/\btest|\bqa\b|quality/i,
+  "ci-cd":/ci.?\/?cd|deploy|release|continuous/i,
+  "frontend-ux":/\bux\b|\bui\b|design system|component|dashboard/i,
+  "dominio-produto":/product engineer|product team|end to end|end-to-end/i
+};
+function temasDaVaga(v){
+  const txt = [v.t, v.l, (v.mo||[]).join(" "), v.rt].join(" ");
+  const out = [];
+  for(const [tema, re] of Object.entries(TEMA_RE)) if(re.test(txt)) out.push(tema);
+  return out;
+}
+function pontos(v, n){
+  if(!EXP || !EXP.tp) return [];
+  const temas = temasDaVaga(v);
+  const peso = {alta:2, media:1, baixa:0};
+  return EXP.tp
+    .map(p => ({p, sc:(p.temas||[]).filter(t => temas.includes(t)).length*3 + (peso[p.forca]||0)}))
+    .sort((a,b) => b.sc - a.sc)
+    .slice(0, n).filter(x => x.sc > 0).map(x => x.p);
+}
+function rotaFrase(v){
+  const eu = "I'm 23, based in Sua Cidade, and a Brazilian citizen with no EU or US work authorization.";
+  if(v.el === "VIAVEL" || /brazil|brasil|latam|latin america|south america|americas/i.test(v.l||""))
+    return eu + " That's exactly why a role that hires across the Americas works: there's nothing to sponsor on your side.";
+  if(/remote|global|worldwide|anywhere/i.test(v.l||""))
+    return eu + " A fully remote role needs no sponsorship — I'd want to confirm early what currency the role pays in.";
+  return eu + " I would need visa sponsorship and relocation for this role, and I'd move.";
+}
+// A frase de abertura vem do PERFIL, não do código. Preencha carreira.cargo_atual,
+// carreira.empresa_atual e carreira.descricao_empresa em perfil.json.
+const ONDE = (() => {
+  const c = (EXP && EXP.perfil && EXP.perfil.carreira) || {};
+  const cargo = c.cargo_atual || "a software engineer";
+  const emp = c.empresa_atual ? ` at ${c.empresa_atual}` : "";
+  const desc = c.descricao_empresa ? `, where we ${c.descricao_empresa}` : "";
+  return `I'm ${/^[aeiou]/i.test(cargo) ? "an" : "a"} ${cargo}${emp}${desc}.`;
+})();
+// pitch_cv vem em terceira pessoa de curriculo ("Designed and implemented...").
+// Numa resposta de formulario isso soa a bullet colado. Vira primeira pessoa.
+const eu = p => "I " + p.pitch_cv.charAt(0).toLowerCase() + p.pitch_cv.slice(1);
+// O rascunho NAO inventa motivo para gostar da empresa: nao ha nada no banco que
+// sustente isso, e frase generica de entusiasmo e o que todo recrutador reconhece
+// na hora. O slot fica marcado para ele preencher.
+const SLOT = "\u27e6 uma frase sua sobre por que ESTA empresa — o rascunho nao inventa isso \u27e7";
+function compor(v, chave){
+  const ps = pontos(v, 3);
+  const g = (EXP && EXP.git_resumo) || {};
+  const vol = `Across four languages and ${g.repos||10} production repositories I've shipped ${g.commits||1758} commits in ${g.prs||489} merged pull requests, every branch traceable to its ticket.`;
+  const temas = temasDaVaga(v);
+  const dominio = temas.includes("adtech")
+    ? "The domain overlap is the part I'd point at first: campaign delivery, auction ranking, tracking and the postbacks that come back from partner networks are what I work on every day."
+    : null;
+  if(chave === "porque_aqui"){
+    const L = [`I'm applying for the ${v.t} role at ${v.e}.`, "", SLOT, "", ONDE];
+    if(dominio) L.push("", dominio);
+    if(ps.length){
+      L.push("", ps.length > 1 ? "Two things I've built there that are close to what your posting describes:" : "One thing I've built there that's close to what your posting describes:");
+      ps.slice(0,2).forEach(p => L.push("", eu(p)));
+    }
+    L.push("", rotaFrase(v));
+    return L.join("\n");
+  }
+  if(chave === "sobre_voce"){
+    return [ONDE,
+      "", "Most of my work sits where the money is counted: campaign delivery, auction ranking, benefit and grant limits, and the postbacks that come back from partner networks telling you what actually happened.",
+      "", vol,
+      "", "My CS degree is in progress, not finished — everything above was learned shipping.",
+      "", rotaFrase(v)].join("\n");
+  }
+  if(chave === "bom_encaixe"){
+    const L = ["Three things from your posting line up with what I actually do."];
+    ps.slice(0,3).forEach((p,i) => L.push("", `${i+1}. ${eu(p)}`));
+    if(!ps.length) L.push("", ONDE, "", vol);
+    L.push("", "Where I'm short, I'd rather say it than paper over it: I have two and a half years of professional experience, so if the posting says senior, I'm applying knowing that.");
+    return L.join("\n");
+  }
+  if(chave === "maior_conquista"){
+    const c = (EXP && EXP.conquistas || [])[0];
+    const b = (c && c.bullet_cv) || "Diagnosed and fixed an auction ranking defect where higher-eCPM campaigns were consistently ranked below lower-eCPM ones across weekly auctions.";
+    return ["I " + b.charAt(0).toLowerCase() + b.slice(1),
+      "", "What I'd add to that line: nobody handed me a stack trace. I was handed a results grid and had to notice that the ordering was comparing eCPM against conversion rate across seven partner networks. Reading the domain is what found it, not debugging an error."].join("\n");
+  }
+  return "";
+}
+const PERGUNTAS = [
+  ["porque_aqui",     "Why do you want to work here?"],
+  ["sobre_voce",      "Tell us about yourself"],
+  ["bom_encaixe",     "Why are you a good fit for this role?"],
+  ["maior_conquista", "What's your biggest achievement?"]
+];
+
+/* ---------- render ---------- */
+const VCOR = {"PRIORIDADE 1":"var(--v1)","PRIORIDADE 2":"var(--v2)","AVALIAR":"var(--v3)","BAIXA":"var(--v4)","ARQUIVADA":"var(--v5)","DESCARTAR":"var(--v6)"};
+const ORD = {"PRIORIDADE 1":0,"PRIORIDADE 2":1,"AVALIAR":2,"BAIXA":3,"ARQUIVADA":4,"DESCARTAR":5};
+const SITUACOES = ["pendente","enviada","triagem","entrevista","oferta","rejeitada"];
+// O veredito e MEU julgamento; ele pode discordar. O override mora no ESTADO, entao
+// sobrevive a regeracao semanal — `fundir()` no board.py preserva o dicionario inteiro.
+const vd = v => (ST[v.id] && ST[v.id].ver) || v.v;
+
+function filtradas(){
+  const q = $("#q").value.trim().toLowerCase();
+  const fv = $("#fv").value, fe = $("#fe").value, fs = $("#fs").value, fc = $("#fc").value, fr = $("#fr").value;
+  const so = $("#fsel").checked;
+  return VAGAS.filter(v => {
+    const e = ler(v.id);
+    if(fv && vd(v) !== fv) return false;
+    if(fe && v.e !== fe) return false;
+    if(fs && (e ? e.situacao : "pendente") !== fs) return false;
+    if(fc === "a moeda local" && v.cur !== "a moeda local") return false;
+    if(fc === "forte" && !(v.cur === "USD" || v.cur === "EUR" || v.cur === "GBP")) return false;
+    if(fr && v.el !== fr) return false;
+    if(so && !(e && e.sel)) return false;
+    if(q && !(v.t+" "+v.e+" "+v.id+" "+(v.l||"")).toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+function renderKpis(){
+  const marcadas = Object.values(ST).filter(e => e.sel).length;
+  const enviadas = Object.values(ST).filter(e => e.situacao !== "pendente").length;
+  const p1 = VAGAS.filter(v => vd(v) === "PRIORIDADE 1").length;
+  const k = [[VAGAS.length,"vagas"],[p1,"prioridade 1"],[marcadas,"selecionadas"],[enviadas,"em andamento"]];
+  const box = $("#kpis"); box.innerHTML = "";
+  k.forEach(([n,t]) => { const d = el("div","kpi"); d.appendChild(el("b",null,String(n))); d.appendChild(el("span",null,t)); box.appendChild(d); });
+}
+function renderLista(){
+  const box = $("#list"); box.innerHTML = "";
+  const vs = filtradas().sort((a,b) => (ORD[vd(a)]-ORD[vd(b)]) || (b.s-a.s));
+  if(!vs.length){ box.appendChild(el("div","empty","Nenhuma vaga com esses filtros.")); return; }
+  const frag = document.createDocumentFragment();
+  vs.slice(0,400).forEach(v => frag.appendChild(linha(v)));
+  box.appendChild(frag);
+  if(vs.length > 400) box.appendChild(el("div","empty",`mostrando 400 de ${vs.length} — refine os filtros`));
+  $("#sub").textContent = `${vs.length} de ${VAGAS.length} · atualizado em ${META.gerado||""}`;
+}
+function linha(v){
+  const e = ler(v.id);
+  const r = el("div","row" + (sel === v.id ? " on" : ""));
+  const cb = el("input"); cb.type = "checkbox"; cb.className = "sel"; cb.checked = !!e.sel;
+  cb.title = "marcar para aplicar";
+  cb.addEventListener("click", ev => { ev.stopPropagation(); est(v.id).sel = cb.checked; marcar(); renderKpis(); });
+  r.appendChild(cb);
+  r.appendChild(el("div","code",v.id));
+  const m = el("div","main");
+  m.appendChild(el("div","tt",v.t));
+  const meta = el("div","meta");
+  const dot = el("span","vdot"); dot.style.background = VCOR[vd(v)] || "var(--line2)"; dot.title = vd(v) + (ST[v.id] && ST[v.id].ver ? " (seu)" : "");
+  meta.appendChild(dot);
+  meta.appendChild(el("span",null,v.e));
+  if(v.l) meta.appendChild(el("span",null,"· " + v.l));
+  m.appendChild(meta);
+  r.appendChild(m);
+  const right = el("div","right");
+  if(v.el === "VIAVEL_VISTO") right.appendChild(el("span","pill","muda de país"));
+  if(v.cur && v.cur !== "unclear"){
+    const p = el("span","pill " + (v.cur === "a moeda local" ? "brl" : (["USD","EUR","GBP"].includes(v.cur) ? "cur" : "")), v.cur);
+    right.appendChild(p);
+  }
+  if(e.situacao !== "pendente") right.appendChild(el("span","st st-"+e.situacao, e.situacao));
+  const d = diasDesde(e.em);
+  if(e.situacao === "enviada" && d != null && d >= 21) right.appendChild(el("span","alerta","silêncio"));
+  else if(e.situacao === "enviada" && d != null && d >= 7) right.appendChild(el("span","alerta","follow-up"));
+  r.appendChild(right);
+  r.addEventListener("click", () => { sel = v.id; renderLista(); renderDetalhe(); salvarVista(); });
+  return r;
+}
+
+function copiar(txt, msg){
+  navigator.clipboard.writeText(txt).then(() => toast(msg || "copiado"), () => toast("não consegui copiar"));
+}
+let tt = null;
+function toast(m){
+  clearTimeout(tt);
+  let n = $(".toast"); if(n) n.remove();
+  n = el("div","toast",m); document.body.appendChild(n);
+  tt = setTimeout(() => n.remove(), 2600);
+}
+
+function renderDetalhe(){
+  const box = $("#det"); box.innerHTML = "";
+  const v = IDX[sel];
+  if(!v){ box.appendChild(el("div","empty","Escolha uma vaga na lista.")); return; }
+  const e = est(v.id);   // o detalhe e onde ele edita, entao aqui criar e correto
+  const head = el("div","dhead");
+  const t = el("div","dtitle");
+  t.appendChild(el("h2",null,v.t));
+  const who = el("div","who");
+  const code = el("button","codebig",v.id);
+  code.title = "copiar o identificador";
+  code.addEventListener("click", () => copiar(v.id, `“${v.id}” copiado — cole numa conversa comigo`));
+  who.appendChild(code);
+  who.appendChild(el("span",null,v.e));
+  if(v.l) who.appendChild(el("span",null,"· " + v.l));
+  const a = el("a",null,"abrir anúncio"); a.href = v.u; a.target = "_blank"; a.rel = "noopener";
+  a.style.color = "var(--accent)"; who.appendChild(a);
+  t.appendChild(who);
+  head.appendChild(t);
+  const tabs = el("div","tabs");
+  const temDos = !!DOS[v.id];
+  const abas = [["vaga","Vaga"],["resp","Respostas"],["prog","Progresso"]];
+  if(temDos) abas.splice(2, 0, ["dos","Dossiê"]);
+  if(aba === "dos" && !temDos) aba = "vaga";
+  abas.forEach(([k,rot]) => {
+    const b = el("button","tab" + (aba === k ? " on" : ""), rot);
+    b.addEventListener("click", () => { aba = k; renderDetalhe(); salvarVista(); });
+    tabs.appendChild(b);
+  });
+  head.appendChild(tabs);
+  box.appendChild(head);
+  const body = el("div","dbody");
+  if(aba === "vaga") abaVaga(body, v);
+  if(aba === "resp") abaResp(body, v, e);
+  if(aba === "dos")  abaDos(body, v);
+  if(aba === "prog") abaProg(body, v, e);
+  box.appendChild(body);
+}
+
+function abaVaga(box, v){
+  const f = el("div","facts");
+  const idade = v.d ? Math.floor((Date.parse(hoje()) - Date.parse(v.d))/86400000) : null;
+  const ROTA = {VIAVEL_REMOTO:"remoto, sem sair do Brasil", VIAVEL_VISTO:"exige mudar de país",
+                INCERTA:"não declarada", INVIAVEL:"inviável", VIAVEL:"viável (registro antigo)"};
+  [["veredito", vd(v) + ((ST[v.id]||{}).ver ? " · seu" : "")],["rota", ROTA[v.el] || v.el || "—"],["encaixe", v.en || "—"],
+   ["moeda", v.cur || "—"],["senioridade real", v.sen || "—"],["tipo de cargo", v.rt || "—"],
+   ["anos exigidos", v.yr ? v.yr + "+" : "não declarado"],
+   ["publicada", v.d ? `${v.d}${idade != null ? ` · ${idade}d` : ""}` : "—"],
+   ["score", String(v.s)]
+  ].forEach(([k,val]) => {
+    const d = el("div","fact"); d.appendChild(el("div","k",k)); d.appendChild(el("div","v",String(val))); f.appendChild(d);
+  });
+  box.appendChild(f);
+  const lac = [];
+  if(v.esp) lac.push(`é vaga de ${v.esp}, que não é o trabalho dele`);
+  if((v.sf||[]).length) lac.push("exige stack que ele não tem: " + v.sf.join(", "));
+  if((v.ss||[]).length) lac.push("exige infra que ele não operou: " + v.ss.join(", "));
+  if(v.pq) lac.push("pré-requisito que não se estuda: " + v.pq);
+  if(lac.length){
+    const q = el("div","quote crit");
+    q.appendChild(el("div","eyebrow","por que isso pode te custar tempo"));
+    lac.forEach(x => q.appendChild(el("div","cit", x)));
+    box.appendChild(q);
+  }
+  if((v.bo||[]).length){
+    const q = el("div","quote");
+    q.appendChild(el("div","eyebrow","o que joga a seu favor"));
+    v.bo.forEach(x => q.appendChild(el("div","cit", x)));
+    box.appendChild(q);
+  }
+  if(v.her){
+    const q = el("div","quote warn");
+    q.appendChild(el("div","eyebrow","atenção"));
+    q.appendChild(el("div","cit","Este anúncio não diz nada sobre contratar do Brasil — quem disse foi outro anúncio da mesma empresa. Vale confirmar no primeiro e-mail."));
+    box.appendChild(q);
+  }
+  if(v.ol){
+    const b = el("div","blk"); b.appendChild(el("h3",null,"Como eu li a vaga"));
+    b.appendChild(el("div","note",v.ol)); box.appendChild(b);
+  }
+  const cits = [["lq","Localização, textual",""],["vq","Visto, textual",""],["bq","Impedimento, textual","crit"]];
+  const comCit = cits.filter(([k]) => v[k]);
+  if(comCit.length){
+    const b = el("div","blk"); b.appendChild(el("h3",null,"O que o anúncio diz, com as palavras dele"));
+    comCit.forEach(([k,rot,cls]) => {
+      const q = el("div","quote " + (cls||""));
+      q.appendChild(el("div","eyebrow",rot));
+      // o campo ja costuma vir com as aspas do proprio anuncio; nao adicionar outro par
+      q.appendChild(el("div","cit", String(v[k]).replace(/^["'\u201c]+|["'\u201d]+$/g,"")));
+      b.appendChild(q);
+    });
+    box.appendChild(b);
+  }
+  if(v.na){
+    const q = el("div","quote warn");
+    q.appendChild(el("div","eyebrow","nota de arquivo"));
+    q.appendChild(el("div",null,v.na)); box.appendChild(q);
+  }
+  if((v.mo||[]).length){
+    const b = el("div","blk"); b.appendChild(el("h3",null,"Por que passou no filtro"));
+    const u = el("ul","rz"); v.mo.forEach(m => u.appendChild(el("li",null,m))); b.appendChild(u); box.appendChild(b);
+  }
+  if((v.al||[]).length){
+    const b = el("div","blk"); b.appendChild(el("h3",null,"Alertas"));
+    const u = el("ul","rz"); v.al.forEach(m => u.appendChild(el("li",null,m))); b.appendChild(u); box.appendChild(b);
+  }
+}
+
+function abaResp(box, v, e){
+  // O bloco de pedido vem PRIMEIRO. Ele e a acao que o candidato mais usa e estava no
+  // fim da aba, depois de quatro caixas de texto — ele tinha de rolar toda vez.
+  const ped = el("div","qa");
+  ped.appendChild(el("div","qq","Pedir para o Claude"));
+  ped.appendChild(el("div","note","Copia um pedido que já chama o skill candidatura numa conversa nova. O skill busca esta vaga ao vivo no ATS e escreve com o banco de evidências — não do zero. Token só quando você decidir aplicar."));
+  const acts = el("div","acts");
+  [["Pedir carta de apresentação","escreve a cover letter"],
+   ["Pedir CV ajustado","ajusta o CV"],
+   ["Pedir outra resposta","responde esta pergunta (escreva a pergunta aqui)"]
+  ].forEach(([rot, verbo]) => {
+    const b = el("button","btn" + (rot.includes("carta") ? " pri" : ""), rot);
+    b.addEventListener("click", () => copiar(pedido(v, verbo), "pedido copiado — cole numa conversa nova"));
+    acts.appendChild(b);
+  });
+  ped.appendChild(acts);
+  box.appendChild(ped);
+
+  const cuid = pontos(v,3).filter(p => p.cuidado);
+  if(cuid.length){
+    const w = el("div","warnbox");
+    w.appendChild(el("div","eyebrow","confira antes de enviar"));
+    cuid.forEach(p => w.appendChild(el("div",null,"· " + p.cuidado)));
+    box.appendChild(w);
+  }
+
+  box.appendChild(el("div","note","Abaixo, rascunhos compostos a partir do banco de experiência e dos fatos desta vaga — nenhum modelo foi chamado, nenhum token gasto. São ponto de partida: edite e o que você escrever fica salvo aqui."));
+  PERGUNTAS.forEach(([k, pergunta]) => {
+    const c = el("div","qa");
+    const h = el("div","qh");
+    h.appendChild(el("div","qq",pergunta));
+    if(!e.resp[k]) h.appendChild(el("span","draft","rascunho automático"));
+    c.appendChild(h);
+    const ta = el("textarea");
+    ta.value = e.resp[k] || compor(v, k);
+    ta.addEventListener("input", () => { e.resp[k] = ta.value; marcar(); });
+    c.appendChild(ta);
+    const a2 = el("div","acts");
+    const bc = el("button","btn","Copiar");
+    bc.addEventListener("click", () => copiar(ta.value, "resposta copiada"));
+    a2.appendChild(bc);
+    const br = el("button","btn","Refazer rascunho");
+    br.addEventListener("click", () => { ta.value = compor(v,k); e.resp[k] = ""; marcar(); renderDetalhe(); });
+    a2.appendChild(br);
+    c.appendChild(a2);
+    box.appendChild(c);
+  });
+}
+
+// O pedido invoca o skill PELO NOME. Sem isso, a conversa nova escreve o CV por
+// conta propria — sem o banco de evidencias, sem as regras que este projeto
+// aprendeu errando, e sem checar se a vaga ainda esta no ar.
+// O codigo da vaga basta: o skill roda `vaga.py <CODIGO>` e busca o anuncio atual
+// no ATS. As duas linhas de contexto sao rede de seguranca para o caso de o skill
+// nao estar instalado naquela conversa.
+function pedido(v, verbo){
+  return [`/candidatura ${verbo} para a vaga ${v.id}.`, "",
+    `(contexto, caso o skill não esteja disponível: ${v.t} — ${v.e}, ${v.l||"—"}, ${v.cur||"moeda não declarada"})`,
+    `(link: ${v.u})`].join("\n");
+}
+
+function abaProg(box, v, e){
+  const g = el("div","grid2");
+  const f1 = el("div","field");
+  f1.appendChild(el("label",null,"situação"));
+  const s = el("select");
+  SITUACOES.forEach(x => { const o = el("option",null,x); o.value = x; if(e.situacao === x) o.selected = true; s.appendChild(o); });
+  s.addEventListener("change", () => { mudarSituacao(v.id, s.value); renderDetalhe(); renderLista(); renderKpis(); });
+  f1.appendChild(s); g.appendChild(f1);
+  const f2 = el("div","field");
+  f2.appendChild(el("label",null,"data desta situação"));
+  const dt = el("input"); dt.type = "date"; dt.value = e.em || "";
+  dt.style.cssText = "background:var(--surface);border:1px solid var(--line2);border-radius:7px;padding:6px 10px";
+  dt.addEventListener("change", () => { e.em = dt.value || null; marcar(); renderLista(); });
+  f2.appendChild(dt); g.appendChild(f2);
+  box.appendChild(g);
+
+  const d = diasDesde(e.em);
+  if(e.situacao === "enviada" && d != null){
+    const t = el("div","timer");
+    if(d >= 21) t.appendChild(el("span","badge crit",`${d} dias sem resposta — o tracker chama isso de silêncio`));
+    else if(d >= 7) t.appendChild(el("span","badge warn",`${d} dias — cabe um follow-up`));
+    else t.appendChild(el("span","badge ok",`enviada há ${d} dia${d===1?"":"s"}`));
+    box.appendChild(t);
+  }
+  const f3 = el("div","field");
+  f3.appendChild(el("label",null,"nota"));
+  const ta = el("textarea"); ta.value = e.nota || "";
+  ta.placeholder = "com quem falou, o que perguntaram, o que prometeram…";
+  ta.addEventListener("input", () => { e.nota = ta.value; marcar(); });
+  f3.appendChild(ta); box.appendChild(f3);
+
+  // Reversibilidade: o veredito e MEU julgamento e ele tem de poder discordar —
+  // inclusive tirar de ARQUIVADA, que antes era uma porta so de ida.
+  const fv2 = el("div","field");
+  fv2.appendChild(el("label",null,"veredito — o meu, ou o seu se discordar"));
+  const sv = el("select");
+  sv.appendChild(new Option("manter o meu: " + v.v, ""));
+  Object.keys(ORD).forEach(k => { const o = new Option(k.toLowerCase(), k); if(e.ver === k) o.selected = true; sv.appendChild(o); });
+  sv.addEventListener("change", () => {
+    e.ver = sv.value || null;
+    if(!e.ver) delete e.ver;
+    marcar(); renderDetalhe(); renderLista(); renderKpis();
+  });
+  fv2.appendChild(sv);
+  if(e.ver) fv2.appendChild(el("div","note", `Você moveu esta vaga de ${v.v} para ${e.ver}. Isso sobrevive à regeração semanal.`));
+  box.appendChild(fv2);
+
+  const sb = el("button","btn", e.sel ? "Desmarcar desta lista" : "Marcar para aplicar");
+  sb.addEventListener("click", () => { e.sel = !e.sel; marcar(); renderDetalhe(); renderLista(); renderKpis(); });
+  box.appendChild(sb);
+
+  if(e.hist.length){
+    const b = el("div","blk"); b.appendChild(el("h3",null,"Histórico"));
+    const h = el("div","hist");
+    e.hist.slice().reverse().forEach(x => {
+      const r = el("div","hev"); r.appendChild(el("div","hd",x.d)); r.appendChild(el("div",null,x.ev)); h.appendChild(r);
+    });
+    b.appendChild(h); box.appendChild(b);
+  }
+}
+
+/* ---------- dossiê: os arquivos da candidatura, dentro da própria página ---------- */
+const ARQS = [
+  ["respostas","respostas.md","os campos do formulário já preenchidos, com ⚠ no que exige decisão sua"],
+  ["carta","carta.md","a cover letter escrita para esta vaga"],
+  ["vaga","vaga.md","o anúncio limpo — serve depois de ele sair do ar"]
+];
+function bytesDeB64(b64){
+  const bin = atob(b64), by = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) by[i] = bin.charCodeAt(i);
+  return by;
+}
+async function baixar(nome, dados){
+  if(!dl){ copiar(typeof dados === "string" ? dados : "", "download indisponível — copiei o texto"); return; }
+  try{
+    // ArrayBuffer e TRANSFERIDO (fica destacado apos a chamada); mandar uma copia.
+    await dl.save({filename:nome, data: typeof dados === "string" ? dados : dados.slice(0)});
+    toast(nome + " salvo");
+  }catch(err){
+    const c = (err && err.code) || "";
+    if(c === "declined") return;
+    if(c === "extension_not_enabled"){
+      toast("esta visualização não libera .pdf — baixe o .md ou abra o CV pelo chat");
+      return;
+    }
+    if(c === "rate_limited"){ toast("espere um instante e tente de novo"); return; }
+    toast("não deu para salvar (" + (c || "erro") + ")");
+  }
+}
+function abaDos(box, v){
+  const d = DOS[v.id] || {};
+  box.appendChild(el("div","note","Os arquivos desta candidatura, embutidos na página. Baixar cai na sua pasta de Downloads — é o que você quer aberto ao lado do formulário."));
+  ARQS.forEach(([k, nome, oque]) => {
+    if(!d[k]) return;
+    const c = el("div","qa");
+    const h = el("div","qh");
+    h.appendChild(el("div","qq",nome));
+    h.appendChild(el("span","draft", Math.round(d[k].length/1024) + " KB"));
+    c.appendChild(h);
+    c.appendChild(el("div","note",oque));
+    const acts = el("div","acts");
+    const bb = el("button","btn" + (k === "respostas" ? " pri" : ""),"Baixar");
+    bb.addEventListener("click", () => baixar(`${v.id}-${nome}`, d[k]));
+    acts.appendChild(bb);
+    const bc = el("button","btn","Copiar");
+    bc.addEventListener("click", () => copiar(d[k], nome + " copiado"));
+    acts.appendChild(bc);
+    const bv = el("button","btn","Ver");
+    const pre = el("pre");
+    pre.style.cssText = "display:none;white-space:pre-wrap;font-family:'JetBrains Mono',monospace;font-size:.76rem;line-height:1.6;background:var(--paper);border:1px solid var(--line2);border-radius:7px;padding:12px 14px;max-height:340px;overflow:auto;margin:0";
+    pre.textContent = d[k];
+    bv.addEventListener("click", () => {
+      const on = pre.style.display === "none";
+      pre.style.display = on ? "block" : "none"; bv.textContent = on ? "Esconder" : "Ver";
+    });
+    acts.appendChild(bv);
+    c.appendChild(acts); c.appendChild(pre);
+    box.appendChild(c);
+  });
+  if(d.cv){
+    const c = el("div","qa");
+    const h = el("div","qh");
+    h.appendChild(el("div","qq", d.cv_nome || "CV.pdf"));
+    h.appendChild(el("span","draft", Math.round(d.cv.length*0.75/1024) + " KB"));
+    c.appendChild(h);
+    c.appendChild(el("div","note","CV ajustado para esta vaga."));
+    const acts = el("div","acts");
+    const b = el("button","btn pri","Baixar PDF");
+    b.addEventListener("click", () => baixar(d.cv_nome || "CV.pdf", bytesDeB64(d.cv)));
+    acts.appendChild(b);
+    c.appendChild(acts);
+    c.appendChild(el("div","note","Se o download do PDF for recusado, é a lista estendida de extensões que não está liberada nesta visualização — os .md acima sempre funcionam."));
+    box.appendChild(c);
+  }
+  if(!Object.keys(d).length) box.appendChild(el("div","empty","Sem dossiê para esta vaga."));
+}
+
+/* ---------- gabarito: os dados que todo formulário pede ---------- */
+function gabarito(){
+  const p = (EXP && EXP.perfil) || {};
+  const L = (p.links) || {};
+  return [
+    ["nome", p.nome, null],
+    ["idade", p.idade ? p.idade + " anos" : null, null],
+    ["e-mail", p.email_pessoal, null],
+    ["telefone", p.telefone, null],
+    ["onde moro", p.localizacao, null],
+    ["nacionalidade", "Brazilian", null],
+    ["linkedin", L.linkedin, L.linkedin],
+    ["github", L.github, L.github],
+    ["inglês", "C2 (EF SET)", null],
+    ["cargo atual", p.funcao, null],
+    ["empresa", "a empresa atual — adtech para dois clientes grandes", null],
+    ["experiência", String(p.anos_experiencia || "2,5").replace(".", ",") + " anos", null]
+  ].filter(x => x[1]);
+}
+function abrirGabarito(){
+  const over = el("div","over");
+  const m = el("div","modal");
+  const h = el("div","mh");
+  h.appendChild(el("h2",null,"Meus dados"));
+  const x = el("button","mini","fechar"); x.addEventListener("click", () => over.remove());
+  h.appendChild(x); m.appendChild(h);
+  m.appendChild(el("div","note","O que todo formulário de candidatura pede. Clique em copiar em vez de digitar — é onde erro de digitação vira e-mail que não chega."));
+  const g = el("div","gab");
+  gabarito().forEach(([k, val, href]) => {
+    const r = el("div","gl");
+    r.appendChild(el("div","gk",k));
+    const v = el("div","gv");
+    if(href){ const a = el("a",null,val); a.href = href; a.target = "_blank"; a.rel = "noopener"; v.appendChild(a); }
+    else v.textContent = val;
+    r.appendChild(v);
+    const b = el("button","mini","copiar");
+    b.addEventListener("click", () => copiar(String(val), k + " copiado"));
+    r.appendChild(b);
+    g.appendChild(r);
+  });
+  m.appendChild(g);
+  const acts = el("div","acts");
+  const todos = el("button","btn pri","Copiar tudo");
+  todos.addEventListener("click", () => copiar(gabarito().map(([k,v]) => k + ": " + v).join("\n"), "gabarito inteiro copiado"));
+  acts.appendChild(todos);
+  m.appendChild(acts);
+  const aviso = (EXP && EXP.perfil && EXP.perfil.aviso_github) ||
+    "Confira se os repositórios que o seu CV cita estão públicos — recrutador que clica num repo privado recebe 404.";
+  m.appendChild(el("div","gwarn", aviso));
+  over.appendChild(m);
+  over.addEventListener("click", ev => { if(ev.target === over) over.remove(); });
+  $("#modal").appendChild(over);
+}
+
+/* ---------- exportar ---------- */
+async function exportar(){
+  const txt = JSON.stringify({_meta:{gerado:hoje(), board:META.gerado}, estado:enxugar()}, null, 1);
+  if(dl){
+    try{ await dl.save({filename:"estado.json", data:txt}); toast("estado.json salvo"); return; }
+    catch(err){
+      const c = (err && err.code) || "";
+      if(c === "declined") return;
+      toast("download indisponível — copiei para a área de transferência");
+    }
+  }
+  copiar(txt, "estado copiado — cole num arquivo estado.json");
+}
+
+/* ---------- boot ---------- */
+async function boot(){
+  const [vg, ex, ds] = await Promise.all([
+    ungz($("#vagas").textContent.trim()),
+    ungz($("#banco").textContent.trim()),
+    ungz($("#dossies").textContent.trim())]);
+  VAGAS = JSON.parse(vg); EXP = JSON.parse(ex); DOS = ds ? JSON.parse(ds) : {};
+  META = JSON.parse(dec($("#meta").textContent.trim()));
+  const e0 = $("#estado").textContent.trim();
+  ST = e0 ? JSON.parse(dec(e0)) : {};
+  VAGAS.forEach(v => IDX[v.id] = v);
+
+  const fv = $("#fv"); fv.appendChild(new Option("todos os vereditos",""));
+  Object.keys(ORD).forEach(k => fv.appendChild(new Option(k.toLowerCase(), k)));
+  const fs = $("#fs"); fs.appendChild(new Option("todas as situações",""));
+  SITUACOES.forEach(k => fs.appendChild(new Option(k, k)));
+  const fe = $("#fe"); fe.appendChild(new Option("todas as empresas",""));
+  [...new Set(VAGAS.map(v => v.e))].sort((a,b) => a.localeCompare(b)).forEach(k => fe.appendChild(new Option(k, k)));
+  ["#q","#fv","#fe","#fs","#fc","#fr","#fsel"].forEach(s => {
+    $(s).addEventListener("input", () => { renderLista(); salvarVista(); });
+    $(s).addEventListener("change", () => { renderLista(); salvarVista(); });
+  });
+  $("#exp").addEventListener("click", exportar);
+  $("#eu").addEventListener("click", abrirGabarito);
+  $("#salvar").addEventListener("click", publicar);
+  const links = (EXP && EXP.perfil && EXP.perfil.links) || {};
+  const btnLink = (id, url, rot) => {
+    const b = $(id);
+    if(!url){ b.remove(); return; }
+    b.textContent = rot;
+    b.title = url;
+    b.addEventListener("click", () => copiar(url, rot + " copiado"));
+  };
+  btnLink("#lkin", links.linkedin, "Copiar LinkedIn");
+  btnLink("#lkgh", links.github, "Copiar GitHub");
+  $("#list").addEventListener("scroll", () => { clearTimeout(rolagem); rolagem = setTimeout(salvarVista, 250); });
+
+  // restaura a vista de antes da recarga; so na primeira visita cai no padrao
+  const vst = lerVista();
+  if(vst){
+    $("#q").value = vst.q || ""; $("#fv").value = vst.fv || ""; $("#fe").value = vst.fe || "";
+    $("#fs").value = vst.fs || ""; $("#fc").value = vst.fc || ""; $("#fr").value = vst.fr || ""; $("#fsel").checked = !!vst.fsel;
+    sel = vst.sel || null; aba = vst.aba || "vaga";
+  }else{
+    fv.value = "PRIORIDADE 1";
+  }
+  renderKpis(); renderLista(); renderDetalhe();
+  if(vst && vst.top) $("#list").scrollTop = vst.top;
+  if(sel){
+    const r = [...document.querySelectorAll(".row")].find(x => x.querySelector(".code") && x.querySelector(".code").textContent === sel);
+    if(r) r.scrollIntoView({block:"nearest"});
+  }
+
+  // capacidades chegam depois, pela promessa — nunca na primeira execução
+  claude.use("artifact").then(a => {
+    api = a;
+    status(a ? "" : "sem gravação nesta visualização — use Exportar estado");
+  }).catch(() => {});
+  claude.use("downloads").then(d => { dl = d; }).catch(() => {});
+  window.addEventListener("beforeunload", ev => { if(sujo){ ev.preventDefault(); ev.returnValue = ""; } });
+}
+if(window.claude && window.claude.use) boot();
+else { window.claude = {use:() => Promise.resolve(null)}; boot(); }
+})();
+</script>

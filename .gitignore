@@ -1,0 +1,65 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Este projeto lida com dados pessoais e com a sua estratégia de busca de vagas.
+# A regra aqui é NEGAR POR PADRÃO: nenhum .json de dados sobe, e o que precisa
+# subir é liberado item a item, no fim do arquivo.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# --- os seus dados ---
+perfil.json
+experiencia.json
+respostas_padrao.json
+GABARITO.md
+CLAUDE.md
+
+# --- currículos, cartas e dossiês ---
+cv.html
+cv_*.html
+*.pdf
+*.docx
+dossies/
+cartas/
+
+# --- estado e resultado de execução ---
+*.json
+!package.json
+estado.json
+ids.json
+candidaturas.json
+empresas.json
+painel_input.json
+triagem_*.json
+board.html
+painel.html
+*.csv
+
+# --- coletas brutas (podem passar de 100 MB) ---
+ciclo*.json
+c[0-9]_*.json
+*_todas.json
+*_resultado.json
+agregadores_*.json
+acervo*.json
+
+# --- o skill empacotado carrega o seu banco de evidências ---
+*.skill
+skill/vagas.json
+skill/contexto.json
+
+# --- lixo de execução ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+*.log
+*.tgz
+*.tar.gz
+*.png
+.DS_Store
+.idea/
+.vscode/
+
+# --- liberados explicitamente (a exceção da regra acima) ---
+!perfil.exemplo.json
+!exemplos/*.json
+!.gitignore
