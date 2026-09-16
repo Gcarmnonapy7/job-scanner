@@ -13,8 +13,8 @@ Fontes de nomes novos, em ordem de qualidade:
   3. Empresas que o candidato indicar.
 
 Uso:
-    python3 descobrir.py nomes "SumUp" "Adyen" "Mollie"
-    python3 descobrir.py arquivo candidatos.txt
+    python3 discover_companies.py nomes "SumUp" "Adyen" "Mollie"
+    python3 discover_companies.py arquivo candidatos.txt
 """
 import json, re, sys, os, time
 import ats as A

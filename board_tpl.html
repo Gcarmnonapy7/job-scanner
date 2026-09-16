@@ -403,7 +403,7 @@ function rotaFrase(v){
   return eu + " I would need visa sponsorship and relocation for this role, and I'd move.";
 }
 // A frase de abertura vem do PERFIL, não do código. Preencha carreira.cargo_atual,
-// carreira.empresa_atual e carreira.descricao_empresa em perfil.json.
+// carreira.empresa_atual e carreira.descricao_empresa em profile.json.
 const ONDE = (() => {
   const c = (EXP && EXP.perfil && EXP.perfil.carreira) || {};
   const cargo = c.cargo_atual || "a software engineer";
@@ -715,7 +715,7 @@ function abaResp(box, v, e){
 // O pedido invoca o skill PELO NOME. Sem isso, a conversa nova escreve o CV por
 // conta propria — sem o banco de evidencias, sem as regras que este projeto
 // aprendeu errando, e sem checar se a vaga ainda esta no ar.
-// O codigo da vaga basta: o skill roda `vaga.py <CODIGO>` e busca o anuncio atual
+// O codigo da vaga basta: o skill roda `job.py <CODIGO>` e busca o anuncio atual
 // no ATS. As duas linhas de contexto sao rede de seguranca para o caso de o skill
 // nao estar instalado naquela conversa.
 function pedido(v, verbo){

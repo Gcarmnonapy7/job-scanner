@@ -1,123 +1,153 @@
-# vagas-scanner
+# vagas-scanner — personal job finder for Gabriel Carmona
 
-Um funil para procurar vaga de dev em moeda forte — remota ou com realocação —
-varrendo as APIs públicas dos ATS em vez de sites de emprego, e lendo cada
-anúncio com **citação literal obrigatória** antes de dar qualquer veredito.
+This project was transformed into a personal job-finder for a Data Engineer profile.
+It is designed for international opportunities in Brazil, the United States, Canada,
+and Europe, with a focus on Microsoft Fabric, Azure, Python, SQL, ETL/ELT, and data
+platform roles.
 
-Não é um agregador. É um filtro com opinião, calibrado por leitura manual, que
-existe para responder uma pergunta só: **em quais vagas vale gastar o seu tempo?**
+The goal is not to depend on one ATS or one API. Instead, the system stores job
+metadata locally, tracks job lifecycle, and creates AI-ready context for resume tailoring.
 
-## Por que não é mais um scraper
+## Core purpose
 
-| | |
-|---|---|
-| **Fonte** | APIs JSON públicas de Greenhouse, Lever, Ashby, Recruitee, SmartRecruiters, Workable, Personio — não HTML |
-| **Veredito** | dois eixos separados: *consegue ser contratado?* e *o trabalho é o que você faz?* |
-| **Prova** | todo campo precisa de uma frase literal do anúncio; sem ela, vira `unclear` |
-| **Viés** | erra para cima na elegibilidade, para baixo no encaixe — [e o porquê importa](docs/METODO.md) |
-| **Saída** | um board HTML que guarda o seu progresso e monta os pedidos de CV e carta |
+- collect jobs from any source you choose
+- normalize the metadata into a consistent format
+- rank jobs by fit for Gabriel's Data Engineer profile
+- track lifecycle: fresh, stale, reposted, draft, rejected
+- generate AI prompts to customize the resume for each role
 
-O valor real não está no código, está em [`docs/BUGS.md`](docs/BUGS.md): **38
-erros documentados**, quase todos da mesma família — *a palavra existe no
-anúncio, mas o referente é outro*. `sponsorship` que era de equipamento de home
-office. `anywhere in the world` que era férias trabalhando. `CPA` que em adtech é
-Cost Per Acquisition, não contador.
+## Data model
 
-## Começando
+Jobs are stored as JSON records in `jobs.json`.
+Each record includes:
+
+- id
+- title
+- company
+- location
+- url
+- source
+- status
+- reposted
+- posted_at
+- scraped_at
+- description
+- days_since_first_seen
+- is_draft
+
+## Search behavior
+
+The project is intentionally metadata-first, not scraping-first.
+It helps you:
+
+- keep a 14-day lifecycle for opportunities
+- identify reposted or stale jobs
+- filter by market and role type
+- focus on Fabric/Azure/ETL/Data Platform roles
+- build AI prompts for tailored resumes
+
+## Usage
+
+Use `main.py` as the single entry point:
 
 ```bash
-git clone <este-repo> && cd vagas-scanner
+cd /home/gabrielcarmonapy/Desktop/jobs_scanner/vagas-scanner
+python3 main.py --all
+python3 main.py search "fabric" --market europe
+python3 main.py collect --companies companies.txt
+```
+
+The default search output is an actionable shortlist. For every result it shows
+the fit level, score, matching strengths, missing signals to check, eligibility
+blockers, posting freshness, salary signal (when present), and a recommended next
+action. Every promising result without an eligibility blocker is also saved,
+without duplicates, in `qualified_jobs.json`. Use `--no-save` to disable this,
+or `--qualified-file PATH` to choose another file. Use JSON when piping results
+into another tool:
+
+```bash
+python3 main.py search --all --unsafe --json > shortlist.json
+```
+
+The default command is search, so `python3 main.py --all` and
+`python3 main.py search --all` are equivalent. The existing scripts remain
+available for direct use.
+
+For the complete command reference, including collection, ATS inspection,
+tracking, triage, and dossier tools, see
+[docs/COMMANDS.md](docs/COMMANDS.md).
+
+For direct search usage:
+
+```bash
+cd /home/gabrielcarmonapy/Desktop/jobs_scanner/vagas-scanner
+python3 search_jobs.py "fabric"
+python3 search_jobs.py "azure" --location europe
+python3 search_jobs.py "data engineer" --market europe
+python3 search_jobs.py --all
+python3 search_jobs.py --draft
+python3 search_jobs.py --reposted
+```
+
+By default, search applies a safety filter: only jobs from recognized ATS/job APIs
+are shown, and the `posted_at` date must be between today and 14 days ago. Adjust
+the window with `--max-age-days N`, or use `--unsafe` only when reviewing legacy
+or manually imported records that do not have trustworthy source/date metadata.
+
+## Lifecycle rules
+
+- Fresh: job seen within the last 14 days and not reposted
+- Reposted: job has been seen again after being previously tracked
+- Draft: still under review, not ready to apply
+- Stale: over 14 days and no recent action
+
+## AI resume generation
+
+The script can produce a tailored prompt for each role using `build_resume_prompt()`.
+This is designed to help another AI or assistant rewrite the resume around the exact
+job requirements instead of guessing from a generic profile.
+
+## Target profile
+
+This project is aligned with a Data Engineer profile that includes:
+
+- Python
+- SQL
+- Microsoft Fabric
+- Azure
+- Power BI
+- ETL / ELT
+- Data Pipelines
+- Data Platform and governance
+- international opportunities
+
+## V0.1 collector with PostgreSQL
+
+The collector can persist the same normalized records to PostgreSQL while
+continuing to write `jobs.json` locally. This keeps raw job descriptions
+available for later AI enrichment and makes repeated collections idempotent.
+
+```bash
+cd /home/gabrielcarmonapy/Desktop/jobs_scanner/vagas-scanner
+createdb jobs_scanner
+psql "$DATABASE_URL" -f schema.sql
 pip install -r requirements.txt
-
-cp perfil.exemplo.json perfil.json          # o ÚNICO arquivo com os seus dados
-cp exemplos/experiencia.exemplo.json experiencia.json
+python3 main.py collect \
+  --companies companies.txt \
+  --keyword "data engineer" \
+  --location "São Paulo" \
+  --postgres-url "$DATABASE_URL"
 ```
 
-`perfil.json` é onde vive tudo o que é seu: stack que você tem, stack que você
-não tem, moedas aceitas, seu domínio, quantos anos de experiência. O código não
-tem nada pessoal dentro — foi tirado de propósito.
+`DATABASE_URL` is optional. Without it, collection remains JSON-only as before.
+The PostgreSQL table uses `(source, external_id)` for duplicate detection and
+updates existing records when a later collection sees the same posting.
 
-Seja honesto no campo `stack.nao_tem_eliminatorio`. Inflar ali devolve para a
-sua lista vagas que você não passa, que é exatamente o custo que este projeto
-existe para cortar.
+AI enrichment is intentionally a separate next step: it can read
+`jobs.description` and write structured fields such as seniority, skills,
+work mode, and employment type without coupling the collector to a model
+runtime.
 
-### O ciclo
-
-```bash
-python3 descobrir.py arquivo candidatos.txt   # 1. nomes de empresa -> boards
-python3 coleta.py                             # 2. baixa as vagas dos boards
-python3 match.py                              # 3. filtro determinístico e barato
-python3 triagem.py --prepare                  # 4. escreve o lote para leitura
-#    um modelo lê triagem_pendente.json e escreve triagem_respostas.json
-python3 triagem.py --merge                    # 5. valida citações e dá o veredito
-python3 reavaliar.py                          # 6. eixos de stack, domínio, bônus
-python3 board.py                              # 7. gera o board
-python3 regressao.py                          # 8. confere que nada bom caiu
-```
-
-Buscar é grátis — centenas de boards saem em um minuto. **O custo inteiro é
-quantos anúncios um modelo precisa ler**, e é por isso que os passos 3 e 6 são
-determinísticos: eles existem para o passo 4 ler menos.
-
-### A triagem não exige API de LLM
-
-`triagem.py --prepare` escreve o lote em disco; o modelo que você já usa lê o
-arquivo e escreve as respostas; `--merge` valida. Serve para Claude Code, para um
-modelo local via Ollama (`--backend ollama`) ou para qualquer coisa que leia e
-escreva JSON. Foi desenhado assim porque o autor não queria depender de chave
-de API para o pipeline rodar.
-
-## O board
-
-`board.py` gera uma página autocontida com as vagas dentro. Publicada como
-artefato do Claude, ela **guarda o seu progresso na própria página**: seleção,
-situação da candidatura, datas, notas e as respostas que você editar.
-
-- Filtro por rota: *sem sair do país* × *com mudança de país*
-- As citações literais na tela, que é onde elas servem
-- **"Por que isso pode te custar tempo"** — especialidade errada, stack ausente,
-  pré-requisito não-técnico
-- Dossiês embutidos e baixáveis
-- Botões que montam o pedido de CV ou carta para colar numa conversa nova
-
-O truque de auto-reprodução está comentado no `board.py`: a página carrega uma
-cópia de si mesma em base64 e se remonta ao gravar. Tem teste de ponto fixo — se
-quebrar, cada gravação corrompe a página.
-
-## O skill
-
-`skill/` é um skill de Claude que escreve carta, ajusta o CV e responde
-formulário para **uma** vaga, buscando o anúncio **ao vivo** no ATS. Se a vaga
-saiu do ar, ele avisa antes de você escrever qualquer coisa — numa conferência
-real, 18 de 110 vagas já tinham fechado em menos de uma semana.
-
-Ele carrega o seu banco de evidências e a regra que não se negocia: **nada que
-não esteja no banco entra no texto**.
-
-## O que este projeto se recusa a fazer
-
-**Não preenche campo de peso legal.** Autorização de trabalho, necessidade de
-patrocínio de visto, status migratório, demografia. Resposta errada ali não é
-bug: é declaração falsa em seu nome, e pode contaminar um processo de visto
-depois. O dossiê marca com ⚠ e deixa em branco.
-
-**Não envia candidatura sozinho.** ATS detecta submissão automatizada, e o
-gargalo de quem procura vaga é precisão, não volume. O funil termina com o
-material pronto ao lado do formulário — o botão de enviar é seu.
-
-**Não inventa.** Nem tecnologia no CV, nem entusiasmo pela empresa na carta.
-Onde falta base, fica um marcador para você preencher.
-
-## Aviso
-
-Os números citados na documentação vêm de uma execução real, com um perfil real,
-num acervo de ~25 mil vagas. O seu vai ser diferente. As **proporções** (quanto
-custa ler, quanto se perde por não medir) devem se manter; os absolutos, não.
-
-Rode `regressao.py` depois de mexer em qualquer regra de pontuação. A pergunta
-certa nem sempre é *"nada caiu?"* — quando você aperta o encaixe de propósito,
-a pergunta é *"caíram as certas?"*.
-
-## Licença
+## License
 
 MIT.

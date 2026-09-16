@@ -20,7 +20,7 @@ elegibilidade — aqui ela vem de graça e sem ambiguidade.
 
 DUPLO USO
 1. Vagas novas, que entram no mesmo pipeline de pontuação e triagem.
-2. NOMES DE EMPRESA novos, que vão para `descobrir.py` — e aí passamos a ler o
+2. NOMES DE EMPRESA novos, que vão para `discover_companies.py` — e aí passamos a ler o
    board oficial dela, com o texto integral. O agregador vira porta de entrada.
 """
 import json, re, sys, urllib.request
@@ -125,7 +125,7 @@ def filtrar_relevantes(vagas):
 
 
 def empresas_novas(vagas, arquivo="empresas.json"):
-    """Nomes que ainda não estão na base — alimentam descobrir.py."""
+    """Nomes que ainda não estão na base — alimentam discover_companies.py."""
     try:
         db = json.load(open(arquivo, encoding="utf-8"))
         conhecidas = {e["nome"].lower() for e in db["empresas"]} | {d.lower() for d in db["descartadas"]}
@@ -145,4 +145,4 @@ if __name__ == "__main__":
     json.dump(rel, open("agregadores_resultado.json", "w"), ensure_ascii=False, indent=1)
     novas = empresas_novas(rel)
     json.dump(dict(novas), open("agregadores_empresas_novas.json", "w"), ensure_ascii=False, indent=1)
-    print(f"{len(novas)} empresas novas para descobrir.py", file=sys.stderr)
+    print(f"{len(novas)} empresas novas para discover_companies.py", file=sys.stderr)

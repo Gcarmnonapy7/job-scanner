@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Busca UMA vaga do funil do candidato — ao vivo, no board da empresa.
 
-    python3 vaga.py THANX-04
+    python3 job.py THANX-04
 
 Por que ao vivo e nao um clone: um retrato congelado envelhece em silencio. A vaga
 pode ter sido preenchida, o anuncio reescrito, a faixa salarial mudada. Aqui o
@@ -109,6 +109,6 @@ def render(cod):
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         print(__doc__)
-        print(f"\n{len(DB)} vagas no índice. Ex.: python3 vaga.py THANX-04")
+        print(f"\n{len(DB)} vagas no índice. Ex.: python3 job.py THANX-04")
         sys.exit(0)
     print(render(sys.argv[1]))
