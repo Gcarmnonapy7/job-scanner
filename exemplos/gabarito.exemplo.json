@@ -3,7 +3,7 @@
   "proposito": "Conjunto de avaliação para calibrar o modelo do estágio 2. Foi lido e julgado manualmente. Rode seu modelo local sobre estas mesmas vagas e compare campo a campo — sem isso você não sabe se o candidato está acertando.",
   "lido_em": "2026-08-19",
   "limitacao": "Julgado sobre os primeiros ~1100 caracteres de cada anúncio. Campos marcados 'unclear' podem estar resolvidos no texto completo.",
-  "como_usar": "python3 triage.py gabarito_jobs.json --backend ollama --modelo qwen3:8b  e compare com estes vereditos. Meta: acertar 100% em explicit_blocker e is_product_engineering; >80% no resto."
+  "como_usar": "python3 triagem.py gabarito_jobs.json --backend ollama --modelo qwen3:8b  e compare com estes vereditos. Meta: acertar 100% em explicit_blocker e is_product_engineering; >80% no resto."
  },
  "casos": [
   {

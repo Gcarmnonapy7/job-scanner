@@ -5,7 +5,7 @@
 # ─────────────────────────────────────────────────────────────────────────────
 
 # --- os seus dados ---
-profile.json
+perfil.json
 experiencia.json
 respostas_padrao.json
 GABARITO.md
@@ -60,6 +60,6 @@ venv/
 .vscode/
 
 # --- liberados explicitamente (a exceção da regra acima) ---
-!profile.example.json
-!examples/*.json
+!perfil.exemplo.json
+!exemplos/*.json
 !.gitignore

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Baixa as vagas de todas as empresas do registro.
 
-    python3 bulk_collect.py                 # todas
-    python3 bulk_collect.py --desde 460     # so as adicionadas a partir do indice 460
-    python3 bulk_collect.py --saida hoje.json
+    python3 coleta.py                 # todas
+    python3 coleta.py --desde 460     # so as adicionadas a partir do indice 460
+    python3 coleta.py --saida hoje.json
 
 Buscar e barato: centenas de boards saem em cerca de um minuto com 6 threads. O
 custo do projeto nao esta aqui — esta em quantos anuncios um modelo depois le.
@@ -37,7 +37,7 @@ if __name__ == "__main__":
     a = ap.parse_args()
 
     if not os.path.exists(REGISTRO):
-        raise SystemExit("empresas.json nao existe — rode discover_companies.py primeiro.")
+        raise SystemExit("empresas.json nao existe — rode descobrir.py primeiro.")
     alvo = json.load(open(REGISTRO, encoding="utf-8"))["empresas"][a.desde:]
     print(f"{len(alvo)} empresas", file=sys.stderr)
 

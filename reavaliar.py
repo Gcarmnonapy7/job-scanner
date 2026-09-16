@@ -23,7 +23,7 @@ mobile, as de Kotlin e a de contabilidade?".
 """
 import json, os, sys
 from collections import Counter
-import triage as T
+import triagem as T
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 

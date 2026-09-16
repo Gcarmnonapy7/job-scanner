@@ -174,7 +174,7 @@ def detect_from_url(url):
 
 def fetch(ats, slug, detalhes=True):
     """`detalhes=False` pula a segunda chamada por vaga (Bug 22) quando so se quer
-    saber SE o board responde — a sondagem do discover_companies.py nao precisa do texto."""
+    saber SE o board responde — a sondagem do descobrir.py nao precisa do texto."""
     p = PROVIDERS[ats]
     data = get(p["url"].format(slug=slug))
     out = []

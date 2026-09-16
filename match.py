@@ -102,18 +102,13 @@ def impedimento(t):
 
 
 STACK = {
-    # Personalization for Gabriel Carmona: Data Engineer / Fabric / Azure / Analytics
-    "python": 5, "sql": 5, "pyspark": 5, "spark": 4, "azure": 5, "fabric": 5,
-    "power bi": 4, "powerbi": 4, "kql": 4, "kusto": 4, "databricks": 4,
-    "dbt": 4, "airflow": 3, "etl": 4, "elt": 4, "data pipeline": 4,
-    "lakehouse": 4, "warehouse": 3, "delta": 3, "semantic model": 3,
-    "synapse": 3, "data factory": 3, "azure sql": 3, "cosmos": 2,
-    "postgres": 2, "postgresql": 2, "mysql": 2, "mongodb": 2, "redis": 2,
-    "go": 3, "golang": 3, "node": 3, "node.js": 3, "nodejs": 3,
-    "typescript": 3, "javascript": 2, "react": 2, "next.js": 2, "java": 3,
-    "docker": 2, "kubernetes": 1, "aws": 2, "gcp": 2,
-    "opentelemetry": 2, "observability": 2, "grpc": 2,
-    "adtech": 2, "ad server": 2, "programmatic": 2, "martech": 2,
+    "go": 5, "golang": 5, "gin": 3, "fiber": 3,
+    "node": 4, "node.js": 4, "nodejs": 4, "typescript": 4, "javascript": 3,
+    "react": 3, "next.js": 3, "nestjs": 3,
+    "java": 3, "postgres": 2, "postgresql": 2, "mongodb": 2, "redis": 2,
+    "microservice": 3, "aws": 2, "docker": 2, "kubernetes": 1,
+    "opentelemetry": 3, "observability": 2, "grpc": 2,
+    "adtech": 5, "ad server": 5, "programmatic": 4, "martech": 3,
 }
 
 SENIOR = ["senior", "staff", "principal", "lead ", "head of", "manager", "director",
@@ -157,11 +152,10 @@ ENG = ["engineer", "engineering", "developer", "programmer", "sre", "devops",
 # Engineer" — engenharia de verdade, só que mecânica.
 SOFTWARE_NO_TITULO = ["software", "developer", "backend", "back-end", "frontend", "front-end",
                       "fullstack", "full-stack", "full stack", "web", "mobile", "ios", "android",
-                      "sre", "devops", "platform", "cloud", "data", "data engineer", "analytics engineer",
-                      "fabric", "power bi", "kql", "sql", "spark", "pyspark", "dbt", "airflow",
-                      "warehouse", "lakehouse", "semantic model", "azure", "ml ", "machine learning",
+                      "sre", "devops", "platform", "cloud", "data", "ml ", "machine learning",
                       "sdet", "qa engineer", "test automation", "security", "api", "sdk",
-                      "infrastructure", "golang", "python", "java", "node", "react", "desenvolvedor"]
+                      "infrastructure",
+                      "golang", "python", "java", "node", "react", "desenvolvedor"]
 # Sinais de que o corpo fala de software de verdade.
 #
 # Bug 24 — o vocabulario nao tinha banco de dados.
@@ -178,8 +172,6 @@ STACK_NO_CORPO = re.compile(
     r"\b(python|golang|\bgo\b|java|javascript|typescript|node\.?js|react|kubernetes|docker|"
     r"aws|gcp|azure|sql|api|microservic|git\b|ci/cd|backend|frontend|linux|"
     r"postgres(?:ql)?|mysql|redis|kafka|graphql|grpc|terraform|mongodb|elasticsearch|"
-    r"fabric|power bi|powerbi|kql|kusto|spark|pyspark|dbt|airflow|lakehouse|warehouse|"
-    r"semantic model|data factory|synapse|databricks|delta|sql server|dax|"
     r"rust|ruby|rails|kotlin|swift|scala|\.net|c#|spring boot|django|distributed system)\b", re.I)
 
 
@@ -260,10 +252,10 @@ LOC_GLOBAL = re.compile(
 
 # ---------------------------------------------------------------------------
 # Declaracao de contratacao global no CORPO, com as duas guardas dos Bugs 14 e 19.
-# Vivia em triage.py e passou para ca no Bug 23, porque agora os DOIS estagios
+# Vivia em triagem.py e passou para ca no Bug 23, porque agora os DOIS estagios
 # precisam da mesma leitura — e duas copias do mesmo regex divergem, que foi
 # exatamente o Bug 8 (assimetria de evidencia entre visto e remoto).
-# triage.py importa daqui.
+# triagem.py importa daqui.
 # ---------------------------------------------------------------------------
 GLOBAL_FORTE = ["we hire globally", "hire from anywhere", "anywhere in the world",
                 "we hire from anywhere", "hire people anywhere"]
