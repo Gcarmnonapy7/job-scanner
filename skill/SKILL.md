@@ -15,7 +15,7 @@ aqui dentro.
 uma cópia congelada:
 
 ```bash
-python3 vaga.py THANX-04
+python3 job.py THANX-04
 ```
 
 Isso devolve, num bloco só: os fatos e o julgamento já feito (rota, moeda,
