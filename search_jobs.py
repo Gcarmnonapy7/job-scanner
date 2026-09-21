@@ -17,7 +17,7 @@ import json
 import os
 import re
 from datetime import date, datetime, timezone
-from typing import Dict, Iterable, List, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple
 from urllib.parse import urlparse
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -50,6 +50,7 @@ TRUSTED_SOURCES = {
     "greenhouse",
     "himalayas",
     "lever",
+    "linkedin",
     "personio",
     "recruitee",
     "remoteok",
@@ -69,12 +70,15 @@ def _read_json_records(payload):
     return []
 
 
-def load_jobs(path: str = DB_PATH, source_dir: str = None):
+def load_jobs(path: str = DB_PATH, source_dir: str = None, include_defaults: Optional[bool] = None):
     """Load jobs from the main database, then merge in any JSON files found in source folders.
 
     This keeps the project practical: you do not need to manually copy every new job into
     jobs.json. Any local JSON file dropped into a default source folder is picked up.
     """
+    if include_defaults is None:
+        include_defaults = (path == DB_PATH)
+
     candidates = []
     if path and os.path.exists(path):
         candidates.append(path)
@@ -82,9 +86,10 @@ def load_jobs(path: str = DB_PATH, source_dir: str = None):
     dirs_to_scan = []
     if source_dir:
         dirs_to_scan.append(source_dir)
-    for candidate_dir in DEFAULT_SOURCE_DIRS:
-        if candidate_dir not in dirs_to_scan:
-            dirs_to_scan.append(candidate_dir)
+    if include_defaults:
+        for candidate_dir in DEFAULT_SOURCE_DIRS:
+            if candidate_dir not in dirs_to_scan:
+                dirs_to_scan.append(candidate_dir)
 
     for directory in dirs_to_scan:
         if not os.path.isdir(directory):

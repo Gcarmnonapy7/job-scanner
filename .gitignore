@@ -18,6 +18,7 @@ cv_*.html
 *.docx
 dossies/
 cartas/
+tailored_resumes/
 
 # --- estado e resultado de execução ---
 *.json

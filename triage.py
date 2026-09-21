@@ -43,13 +43,12 @@ SCHEMA = {
   "one_line": "uma linha em português dizendo o que a vaga realmente é",
 }
 
-PROMPT = """You are screening job postings for a Brazilian software engineer.
+PROMPT = """You are screening job postings for a Brazilian Data Engineer.
 
 HIS PROFILE
-- 2.5 years experience (started March 2024), age 23, based in Brazil, no EU work authorization
-- Go, Node.js, TypeScript, Java, React, PostgreSQL, AWS, adtech domain
-- Goal, in priority order: (1) paid in EUR/USD, remote from Brazil is fine;
-  (2) if relocation, it must be Europe
+- 2.5 years experience as Data Engineering Analyst at Avanade, age 27, based in Brazil (São Paulo)
+- Microsoft Fabric, Azure (Data Factory, Synapse, Databricks), Python, SQL, Power BI, ETL/ELT, Lakehouse
+- Goal: Data Engineer, Analytics Engineer, Data Platform Engineer roles in Brazil, US, Canada, Europe (Remote or Relocation)
 
 Read the posting and return ONLY a JSON object with exactly these keys:
 {schema}

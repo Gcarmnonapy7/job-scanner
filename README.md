@@ -55,6 +55,9 @@ cd /home/gabrielcarmonapy/Desktop/jobs_scanner/vagas-scanner
 python3 main.py --all
 python3 main.py search "fabric" --market europe
 python3 main.py collect --companies companies.txt
+python3 main.py linkedin --keyword "data engineer" --location "Brazil" --limit 20
+python3 main.py session --latest
+python3 main.py session --url "https://br.linkedin.com/jobs/view/..."
 ```
 
 The default search output is an actionable shortlist. For every result it shows
@@ -101,11 +104,38 @@ or manually imported records that do not have trustworthy source/date metadata.
 - Draft: still under review, not ready to apply
 - Stale: over 14 days and no recent action
 
-## AI resume generation
+## LinkedIn scraper with health rules
 
-The script can produce a tailored prompt for each role using `build_resume_prompt()`.
-This is designed to help another AI or assistant rewrite the resume around the exact
-job requirements instead of guessing from a generic profile.
+Collect active LinkedIn jobs enforcing strict project health rules (14-day freshness window, location eligibility, blocker screening, non-data keyword filtering, and deduplication):
+
+```bash
+python3 main.py linkedin --keyword "data engineer" --location "Brazil" --limit 20
+python3 main.py linkedin --keyword "fabric" --location "Europe" --remote
+python3 main.py linkedin --companies companies.txt --keyword "data engineer"
+```
+
+## AI resume tailoring session
+
+Run an interactive AI session (`main.py session` or `ai_session.py`) that deeply analyzes any job posting against Gabriel's profile, identifies tech matches and gaps, and synthesizes an ATS-optimized, high-impact tailored resume (Markdown & HTML), cover letter, and application insights:
+
+```bash
+# Pick the highest-fit job automatically
+python3 main.py session --latest
+
+# Analyze and tailor for a specific LinkedIn or ATS URL
+python3 main.py session --url "https://br.linkedin.com/jobs/view/4429540976"
+
+# Select from database by ID or interactive menu
+python3 main.py session --job-id "linkedin-4462084124"
+python3 main.py session
+```
+
+Artifacts are exported to `tailored_resumes/<company>--<role>/` containing:
+- `resume.md`: ATS-optimized tailored resume
+- `resume.html`: print-ready, 1-page PDF-optimized HTML resume
+- `cover_letter.md`: custom narrative pitch
+- `analysis.json`: structured skills matching and gap assessment
+- `agent_prompt.md`: AI agent pairing prompt for further refinement
 
 ## Target profile
 

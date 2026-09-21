@@ -50,7 +50,55 @@ The collector probes public Greenhouse, Lever, Ashby, Recruitee,
 SmartRecruiters, Workable, and Personio endpoints. It does not submit
 applications.
 
-### 2. Search and rank
+### 2. Collect from LinkedIn (Health Rules Compliant)
+
+Collect active public LinkedIn jobs enforcing 14-day freshness, location eligibility, role relevancy, and blocker filtering:
+
+```bash
+python3 main.py linkedin --keyword "data engineer" --location "Brazil" --limit 20
+python3 main.py linkedin --keyword "fabric" --location "Europe" --remote
+python3 main.py linkedin --companies companies.txt --keyword "data engineer"
+```
+
+Useful options:
+
+| Option | Description |
+| --- | --- |
+| `--keyword TEXT` | Search query / title (default: `data engineer`). |
+| `--location TEXT` | Location filter (default: `Brazil`). |
+| `--remote` | Restrict search strictly to remote jobs. |
+| `--limit N` | Maximum number of health-compliant jobs to collect (default: `15`). |
+| `--max-age-days N` | Freshness health rule limit (default: `14`). |
+| `--company NAME` | Repeatable flag to target specific companies. |
+| `--companies FILE` | Path to text file containing target companies. |
+| `--output PATH` | Where to save results (default: `jobs.json`). |
+| `--no-save` | Print collected jobs without modifying storage. |
+| `--json` | Output collected jobs as formatted JSON. |
+
+### 3. AI Agent Resume Tailoring Session
+
+Run an AI session to analyze any target job and generate a tailored, ATS-ready resume and cover letter:
+
+```bash
+# Automatically pick the highest-ranked qualified job
+python3 main.py session --latest
+
+# Analyze a direct LinkedIn or ATS URL
+python3 main.py session --url "https://br.linkedin.com/jobs/view/4429540976"
+
+# Specify a job ID or interactive selector
+python3 main.py session --job-id "linkedin-4462084124"
+python3 main.py session
+```
+
+Outputs are saved under `tailored_resumes/<company>--<title>/`:
+- `resume.md`: ATS-optimized tailored resume
+- `resume.html`: print-ready, 1-page PDF-optimized HTML resume
+- `cover_letter.md`: custom narrative pitch
+- `analysis.json`: structured skills matching and gap assessment
+- `agent_prompt.md`: AI agent pairing prompt for further refinement
+
+### 4. Search and rank
 
 Search all available jobs:
 

@@ -181,6 +181,11 @@ def main():
         default=os.environ.get("DATABASE_URL", ""),
         help="Optional PostgreSQL URL. Run schema.sql before the first collection.",
     )
+    parser.add_argument(
+        "--include-linkedin",
+        action="store_true",
+        help="Also scrape LinkedIn for these companies enforcing health rules.",
+    )
     args = parser.parse_args()
 
     names = []
@@ -200,6 +205,18 @@ def main():
         keyword=args.keyword,
         location=args.location,
     )
+
+    if args.include_linkedin:
+        from linkedin_scraper import scrape_for_companies
+        print(f"Collecting from LinkedIn for {len(names)} companies...")
+        linkedin_jobs = scrape_for_companies(
+            names,
+            keyword=args.keyword or "data engineer",
+            location=args.location or "Brazil",
+            limit_per_company=5,
+        )
+        jobs.extend(linkedin_jobs)
+
     _save_jobs(jobs, path=args.output)
     if args.postgres_url:
         from storage import upsert_jobs
