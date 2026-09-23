@@ -95,7 +95,6 @@ if [ $# -eq 0 ]; then
     show_menu
     exit 0
 fi
-
 case "$1" in
     search)
         shift
