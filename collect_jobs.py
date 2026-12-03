@@ -177,11 +177,6 @@ def main():
     parser.add_argument("--keyword", default="", help="Keep jobs whose metadata contains this keyword.")
     parser.add_argument("--location", default="", help="Keep jobs whose metadata contains this location.")
     parser.add_argument(
-        "--postgres-url",
-        default=os.environ.get("DATABASE_URL", ""),
-        help="Optional PostgreSQL URL. Run schema.sql before the first collection.",
-    )
-    parser.add_argument(
         "--include-linkedin",
         action="store_true",
         help="Also scrape LinkedIn for these companies enforcing health rules.",
@@ -218,10 +213,6 @@ def main():
         jobs.extend(linkedin_jobs)
 
     _save_jobs(jobs, path=args.output)
-    if args.postgres_url:
-        from storage import upsert_jobs
-
-        upsert_jobs(args.postgres_url, jobs)
     print(f"Collected {len(jobs)} jobs for {len(names)} companies.")
     for job in jobs[:5]:
         print(f"- {job.get('title')} | {job.get('company')} | {job.get('location')}")

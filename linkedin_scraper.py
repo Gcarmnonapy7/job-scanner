@@ -3,7 +3,7 @@
 
 This module searches and fetches public job listings from LinkedIn's public guest API,
 normalizing the results and enforcing the project's health rules:
-  1. Freshness window: strictly jobs posted within max_age_days (default: 14 days)
+  1. Freshness window: progressive 24h -> 3 days -> 7 days max (stops at first window with results)
   2. Role relevancy & negative keyword filtering (no non-data/sales/support roles)
   3. Eligibility & blocker screening (citizenship/security clearance restrictions)
   4. Content completeness (full descriptions fetched and cleaned)
@@ -24,7 +24,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 # Ensure parent directory is accessible for imports
@@ -33,11 +33,13 @@ if AQUI not in sys.path:
     sys.path.insert(0, AQUI)
 
 from search_jobs import (
+    FRESHNESS_WINDOWS_DAYS,
     MAX_JOB_AGE_DAYS,
     NEGATIVE_KEYWORDS,
     PROFILE_KEYWORDS,
     TRUSTED_SOURCES,
     _posted_date,
+    format_freshness_window,
     is_safe_job,
     normalize_job,
 )
@@ -92,13 +94,13 @@ def parse_relative_date(relative_str: str, today: Optional[date] = None) -> Opti
         return today
     m_days = re.search(r"(\d+)\s+day", text)
     if m_days:
-        return today - datetime.timedelta(days=int(m_days.group(1)))
+        return today - timedelta(days=int(m_days.group(1)))
     m_weeks = re.search(r"(\d+)\s+week", text)
     if m_weeks:
-        return today - datetime.timedelta(days=int(m_weeks.group(1)) * 7)
+        return today - timedelta(days=int(m_weeks.group(1)) * 7)
     m_months = re.search(r"(\d+)\s+month", text)
     if m_months:
-        return today - datetime.timedelta(days=int(m_months.group(1)) * 30)
+        return today - timedelta(days=int(m_months.group(1)) * 30)
     return None
 
 
@@ -224,78 +226,32 @@ def satisfies_health_rules(
 ) -> Tuple[bool, str]:
     """Verify that a job candidate conforms to the project's health rules.
 
-    Health Rules:
-      1. Freshness: posted within max_age_days and not a future date.
-      2. Role Quality: title must not contain negative non-data keywords.
-      3. Blockers: description must not require citizenship or strict clearances.
-      4. Content: description must be substantial (> 100 characters).
+    Delegates to health_checker.assess_job_health for unified 0-100 scoring,
+    freshness verification, content analysis, and blocker screening.
     """
-    today = today or datetime.now(timezone.utc).date()
-    title = (job.get("title") or "").lower()
-    desc = (description or "").lower()
-    full_text = f"{title} {desc} {(job.get('location') or '').lower()}"
+    from health_checker import assess_job_health
 
-    # 1. Freshness rule
-    posted_raw = job.get("posted_at")
-    if posted_raw:
-        try:
-            job_date = _posted_date(posted_raw)
-            age = (today - job_date).days
-            if age > max_age_days:
-                return False, f"Aged out ({age} days old > {max_age_days} limit)"
-            if age < 0:
-                return False, "Invalid future date"
-        except Exception:
-            return False, "Unparseable date"
-    else:
-        return False, "Missing posted_at date"
-
-    # 2. Negative keyword / role track check
-    for neg in NEGATIVE_KEYWORDS:
-        # Match as word or distinct phrase
-        pattern = rf"\b{re.escape(neg)}\b"
-        if re.search(pattern, title):
-            return False, f"Title contains negative keyword: '{neg}'"
-
-    # 3. Explicit blockers check
-    for blocker in HARD_BLOCKERS:
-        if blocker in desc:
-            return False, f"Description contains hard blocker: '{blocker}'"
-
-    # 4. Description length check
-    if len(description.strip()) < 100:
-        return False, "Description too brief or unavailable"
-
-    return True, "Passed health rules"
+    report = assess_job_health(job, description=description, max_age_days=max_age_days, today=today)
+    if report.blockers:
+        return False, report.blockers[0]
+    if not report.is_healthy:
+        return False, f"Low health score ({report.score}/100, Grade {report.grade})"
+    return True, f"Passed health rules (Score: {report.score}/100, Grade: {report.grade})"
 
 
-def fetch_linkedin_jobs(
-    keywords: str = "data engineer",
-    location: str = "Brazil",
-    limit: int = 20,
-    remote_only: bool = False,
-    max_age_days: int = MAX_JOB_AGE_DAYS,
-    fetch_descriptions: bool = True,
-    rate_limit_delay: float = 0.5,
-    safe_search: bool = True,
+
+def _fetch_linkedin_jobs_for_window(
+    keywords: str,
+    location: str,
+    limit: int,
+    remote_only: bool,
+    max_age_days: int,
+    fetch_descriptions: bool,
+    rate_limit_delay: float,
+    safe_search: bool,
     today: Optional[date] = None,
 ) -> List[Dict]:
-    """Search and scrape public LinkedIn job postings based on health rules.
-
-    Args:
-        keywords: Search query terms (e.g. 'data engineer', 'microsoft fabric')
-        location: Target geography (e.g. 'Brazil', 'United States', 'Europe')
-        limit: Target number of valid, health-compliant jobs to collect
-        remote_only: If True, restricts search to remote opportunities
-        max_age_days: Freshness window (default: 14 days)
-        fetch_descriptions: If True, fetches full posting bodies from detail API
-        rate_limit_delay: Sleep time in seconds between requests
-        safe_search: If True, strictly enforces health rules
-        today: Reference date for freshness calculations
-
-    Returns:
-        List of normalized job dictionaries ready for jobs.json / search_jobs.py
-    """
+    """Fetch public LinkedIn job postings for a single freshness window in days."""
     today = today or datetime.now(timezone.utc).date()
     collected_jobs: List[Dict] = []
     seen_ids: Set[str] = set()
@@ -389,12 +345,55 @@ def fetch_linkedin_jobs(
     return collected_jobs
 
 
+def fetch_linkedin_jobs(
+    keywords: str = "data engineer",
+    location: str = "Brazil",
+    limit: int = 20,
+    remote_only: bool = False,
+    max_age_days: Optional[int] = None,
+    fetch_descriptions: bool = True,
+    rate_limit_delay: float = 0.5,
+    safe_search: bool = True,
+    today: Optional[date] = None,
+    fallback_windows: Tuple[int, ...] = FRESHNESS_WINDOWS_DAYS,
+) -> List[Dict]:
+    """Search and scrape public LinkedIn job postings based on health rules.
+
+    Starts at 24h (1 day) and expands progressively to 3 days and 7 days if empty,
+    unless an explicit max_age_days override is supplied.
+    """
+    windows: Tuple[int, ...] = (max_age_days,) if max_age_days is not None else fallback_windows
+
+    for idx, window_days in enumerate(windows):
+        jobs = _fetch_linkedin_jobs_for_window(
+            keywords=keywords,
+            location=location,
+            limit=limit,
+            remote_only=remote_only,
+            max_age_days=window_days,
+            fetch_descriptions=fetch_descriptions,
+            rate_limit_delay=rate_limit_delay,
+            safe_search=safe_search,
+            today=today,
+        )
+        if jobs:
+            return jobs
+        if idx + 1 < len(windows):
+            next_window = windows[idx + 1]
+            print(
+                f"[*] No LinkedIn jobs found within {format_freshness_window(window_days)}. "
+                f"Expanding to {format_freshness_window(next_window)}..."
+            )
+
+    return []
+
+
 def scrape_for_companies(
     companies: Iterable[str],
     keyword: str = "data engineer",
     location: str = "Brazil",
     limit_per_company: int = 5,
-    max_age_days: int = MAX_JOB_AGE_DAYS,
+    max_age_days: Optional[int] = None,
     remote_only: bool = False,
 ) -> List[Dict]:
     """Scrape LinkedIn jobs targeting specific companies."""
@@ -459,8 +458,8 @@ def main():
     parser.add_argument(
         "--max-age-days",
         type=int,
-        default=MAX_JOB_AGE_DAYS,
-        help=f"Max job age in days (health rule default: {MAX_JOB_AGE_DAYS})",
+        default=None,
+        help="Override freshness window in days (default: progressive 24h -> 3d -> 7d)",
     )
     parser.add_argument("--unsafe", action="store_true", help="Skip health rules and filtering")
     parser.add_argument("--company", action="append", default=[], help="Specific company name(s) to target")
@@ -487,7 +486,8 @@ def main():
             remote_only=args.remote,
         )
     else:
-        print(f"[*] Scraping LinkedIn: keywords='{args.keyword}', location='{args.location}', remote={args.remote}, max_age={args.max_age_days}d")
+        age_label = f"{args.max_age_days}d" if args.max_age_days is not None else "24h->3d->7d"
+        print(f"[*] Scraping LinkedIn: keywords='{args.keyword}', location='{args.location}', remote={args.remote}, max_age={age_label}")
         jobs = fetch_linkedin_jobs(
             keywords=args.keyword,
             location=args.location,

@@ -13,6 +13,7 @@ from search_jobs import (
     build_job_insights,
     build_resume_prompt,
     find_jobs,
+    find_jobs_with_fallback,
     load_jobs,
     normalize_job,
     save_qualified_jobs,
@@ -163,6 +164,34 @@ class JobFinderTests(unittest.TestCase):
             location="São Paulo",
         )
         self.assertEqual([job["title"] for job in jobs], ["Data Engineer"])
+
+    def test_find_jobs_with_fallback_escalates_1_3_7(self):
+        from datetime import date
+
+        today = date(2026, 9, 28)
+
+        def make_job(posted_at):
+            return normalize_job({
+                **RAW_JOB,
+                "posted_at": posted_at,
+                "scraped_at": today.isoformat(),
+            })
+
+        res_1d, win_1d = find_jobs_with_fallback([make_job("2026-09-28")], today=today)
+        self.assertEqual(win_1d, 1)
+        self.assertEqual(len(res_1d), 1)
+
+        res_3d, win_3d = find_jobs_with_fallback([make_job("2026-09-26")], today=today)
+        self.assertEqual(win_3d, 3)
+        self.assertEqual(len(res_3d), 1)
+
+        res_7d, win_7d = find_jobs_with_fallback([make_job("2026-09-23")], today=today)
+        self.assertEqual(win_7d, 7)
+        self.assertEqual(len(res_7d), 1)
+
+        res_old, win_old = find_jobs_with_fallback([make_job("2026-09-19")], today=today)
+        self.assertEqual(win_old, 7)
+        self.assertEqual(res_old, [])
 
 
 if __name__ == "__main__":

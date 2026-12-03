@@ -70,17 +70,51 @@ class LinkedInScraperTests(unittest.TestCase):
             "posted_at": "2026-09-15",
             "location": "Brazil",
         }
-        passed, reason = satisfies_health_rules(job_recent, SAMPLE_DESCRIPTION, max_age_days=14, today=self.today)
+        passed, reason = satisfies_health_rules(job_recent, SAMPLE_DESCRIPTION, today=self.today)
         self.assertTrue(passed, msg=reason)
 
         job_stale = {
             "title": "Data Engineer",
-            "posted_at": "2026-08-01",  # > 14 days ago
+            "posted_at": "2026-09-13",  # 8 days ago (> 7-day ceiling)
             "location": "Brazil",
         }
-        passed_stale, reason_stale = satisfies_health_rules(job_stale, SAMPLE_DESCRIPTION, max_age_days=14, today=self.today)
+        passed_stale, reason_stale = satisfies_health_rules(job_stale, SAMPLE_DESCRIPTION, today=self.today)
         self.assertFalse(passed_stale)
         self.assertIn("Aged out", reason_stale)
+
+    @patch("linkedin_scraper.fetch_job_details", return_value=SAMPLE_DESCRIPTION)
+    @patch("linkedin_scraper.urllib.request.urlopen")
+    def test_fetch_linkedin_jobs_progressive_fallback(self, mock_urlopen, mock_details):
+        requested_urls = []
+
+        def fake_urlopen(req, timeout=20):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            requested_urls.append(url)
+            resp = MagicMock()
+            if "f_TPR=r604800" in url and "start=0" in url:
+                html_payload = f"<ul><li>{SAMPLE_CARD_HTML}</ul>"
+            else:
+                html_payload = "<html><body></body></html>"
+            resp.read.return_value = html_payload.encode("utf-8")
+            resp.__enter__ = lambda s: resp
+            resp.__exit__ = lambda s, *a: False
+            return resp
+
+        mock_urlopen.side_effect = fake_urlopen
+
+        jobs = fetch_linkedin_jobs(
+            keywords="data engineer",
+            location="Brazil",
+            limit=1,
+            rate_limit_delay=0,
+            today=self.today,
+        )
+
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0]["external_id"], "9988776655")
+        self.assertTrue(any("f_TPR=r86400" in u for u in requested_urls))
+        self.assertTrue(any("f_TPR=r259200" in u for u in requested_urls))
+        self.assertTrue(any("f_TPR=r604800" in u for u in requested_urls))
 
     def test_health_rules_rejects_negative_keywords(self):
         job_fe = {

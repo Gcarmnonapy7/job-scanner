@@ -1,66 +1,26 @@
-# ─────────────────────────────────────────────────────────────────────────────
-# Este projeto lida com dados pessoais e com a sua estratégia de busca de vagas.
-# A regra aqui é NEGAR POR PADRÃO: nenhum .json de dados sobe, e o que precisa
-# subir é liberado item a item, no fim do arquivo.
-# ─────────────────────────────────────────────────────────────────────────────
+# Keep personal profile, session cookies, generated data, and PDFs out of git.
 
-# --- os seus dados ---
+# --- Personal & browser data ---
 profile.json
-experiencia.json
-respostas_padrao.json
-GABARITO.md
-CLAUDE.md
-
-# --- currículos, cartas e dossiês ---
-cv.html
-cv_*.html
+.linkedin_session/
 *.pdf
 *.docx
-dossies/
-cartas/
-tailored_resumes/
 
-# --- estado e resultado de execução ---
+# --- Runtime JSON databases & backups ---
 *.json
-!package.json
-estado.json
-ids.json
-candidaturas.json
-empresas.json
-painel_input.json
-triagem_*.json
-board.html
-painel.html
-*.csv
+*.bak
+*.log
+*.png
 
-# --- coletas brutas (podem passar de 100 MB) ---
-ciclo*.json
-c[0-9]_*.json
-*_todas.json
-*_resultado.json
-agregadores_*.json
-acervo*.json
-
-# --- o skill empacotado carrega o seu banco de evidências ---
-*.skill
-skill/vagas.json
-skill/contexto.json
-
-# --- lixo de execução ---
+# --- Python & IDE artifacts ---
 __pycache__/
 *.pyc
 .venv/
 venv/
 .env
-*.log
-*.tgz
-*.tar.gz
-*.png
 .DS_Store
 .idea/
 .vscode/
 
-# --- liberados explicitamente (a exceção da regra acima) ---
-!profile.example.json
-!examples/*.json
+# --- Explicit exceptions ---
 !.gitignore

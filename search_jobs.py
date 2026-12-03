@@ -5,7 +5,7 @@ This project is intentionally not tied to a single ATS or public API. Instead, i
 stores job metadata and lifecycle information in a local database so the user can:
 
 - search jobs from any source
-- keep jobs for 14 days before they age out or are re-posted
+- prioritize jobs posted within 24 hours, expanding to 3 days and then 7 days max if needed
 - mark items as draft / active / reposted / rejected
 - generate AI-ready prompt payloads to tailor a resume to each role
 
@@ -19,6 +19,57 @@ import re
 from datetime import date, datetime, timezone
 from typing import Dict, Iterable, List, Optional, Tuple
 from urllib.parse import urlparse
+
+try:
+    from remote_filter import BRAZIL_REMOTE_DISQUALIFIERS, is_brazil_remote_eligible
+except ImportError:
+    BRAZIL_REMOTE_DISQUALIFIERS = [
+        r"\b(?:u\.?s\.?|united states) only\b",
+        r"\bmust reside in (?:the )?(?:us|united states|canada|uk|united kingdom|europe|germany|france|netherlands)\b",
+        r"\bmust be located in (?:the )?(?:us|united states|canada|uk|united kingdom|europe)\b",
+        r"\b(?:us|canada|uk|eu) remote only\b",
+        r"\bcontinental us only\b",
+        r"\bcanadian residents? only\b",
+        r"\buk residents? only\b",
+        r"\b(?:us|eu|canadian) citizens? only\b",
+        r"\bactive (?:secret|top secret) clearance\b",
+        r"\bhybrid\b.*\b(?:london|berlin|new york|san francisco|toronto|paris|amsterdam|dublin)\b",
+    ]
+
+    def is_brazil_remote_eligible(job: Dict) -> Tuple[bool, str]:
+        title = str(job.get("title") or "").lower()
+        location = str(job.get("location") or "").lower()
+        description = str(job.get("description") or job.get("body") or "").lower()
+        full_text = f"{title} {location} {description}"
+
+        for pattern in BRAZIL_REMOTE_DISQUALIFIERS:
+            if re.search(pattern, full_text):
+                return False, f"Disqualified: '{pattern}'"
+
+        is_remote = (
+            bool(job.get("remoto"))
+            or bool(job.get("remote"))
+            or str(job.get("workplace_type") or "").lower() in ("remote", "telecommute")
+            or bool(re.search(r"\b(remote|remoto|work from anywhere|anywhere in the world|work from home|telecommute|home office)\b", full_text))
+        )
+        if not is_remote:
+            if re.search(r"\b(brazil|brasil|s[ãa]o paulo)\b", location):
+                return True, "Local Brazil / São Paulo position"
+            return False, "Not a remote or Brazil-based role"
+
+        if re.search(r"\b(brazil|brasil|s[ãa]o paulo|rio de janeiro|curitiba|belo horizonte|porto alegre|florian[óo]polis|recife|salvador|campinas)\b", location) or re.search(r"\b(brazil|brasil)\b", title):
+            return True, "Direct Brazil remote"
+
+        if re.search(r"\b(latam|latin america|am[ée]rica latina|south america|am[ée]rica do sul|americas|remote - americas|western hemisphere)\b", full_text):
+            return True, "Latin America / Americas remote"
+
+        if re.search(r"\b(work from anywhere|anywhere in the world|global remote|remote worldwide|worldwide remote|remote (?:anywhere|globally)|any location|all locations|worldwide)\b", full_text):
+            return True, "Worldwide / Global remote"
+
+        if re.search(r"\b(hires? (?:from|in) brazil|brazilian (?:candidates?|engineers?)|contractor (?:in|from) brazil|via deel|via remote\.com|via oyster|contrato pj|clt)\b", full_text):
+            return True, "Brazil-compatible international contractor/employment"
+
+        return False, "Remote, but lacks explicit Brazil/LatAm/Global eligibility"
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(AQUI, "jobs.json")
@@ -43,7 +94,16 @@ NEGATIVE_KEYWORDS = [
     "sales engineer", "presales", "implementation engineer"
 ]
 
-MAX_JOB_AGE_DAYS = 14
+FRESHNESS_WINDOWS_DAYS = (1, 3, 7)  # 24h -> 3 days -> 7 days
+DEFAULT_FRESHNESS_DAYS = 1
+MAX_JOB_AGE_DAYS = 7
+
+
+def format_freshness_window(days: int) -> str:
+    """Return a readable label for a freshness window in days."""
+    if days <= 1:
+        return "24h (1 day)"
+    return f"{days} days"
 TRUSTED_SOURCES = {
     "ashby",
     "arbeitnow",
@@ -227,13 +287,15 @@ def summarize_lifecycle(job_meta: Dict) -> str:
     """Return a short human-friendly lifecycle summary for a job."""
     days = int(job_meta.get("days_since_first_seen") or 0)
     reposted = bool(job_meta.get("reposted"))
-    if days <= 14 and not reposted:
-        return "fresh, active, not reposted"
     if reposted:
         return "reposted, still active"
-    if days > 14:
-        return "aged out or needs review"
-    return "active"
+    if days <= 1:
+        return "fresh (<=24h), active, not reposted"
+    if days <= 3:
+        return "fresh (<=3d), active, not reposted"
+    if days <= MAX_JOB_AGE_DAYS:
+        return "fresh (<=7d), active, not reposted"
+    return "aged out or needs review"
 
 
 def _score(job: Dict) -> Tuple[int, List[str], str]:
@@ -305,6 +367,8 @@ def find_jobs(
     max_results: int = 20,
     safe_search: bool = False,
     max_age_days: int = MAX_JOB_AGE_DAYS,
+    brazil_remote: bool = False,
+    today: Optional[date] = None,
 ):
     """Filter and rank jobs for the active user profile."""
     q = (query or "").strip().lower()
@@ -315,12 +379,16 @@ def find_jobs(
         normalized = job if "tags" in job else normalize_job(job)
         text = _text(normalized)
 
-        if safe_search and not is_safe_job(normalized, max_age_days=max_age_days):
+        if safe_search and not is_safe_job(normalized, max_age_days=max_age_days, today=today):
             continue
         if q and q not in text:
             continue
         if loc and loc not in text:
             continue
+        if brazil_remote:
+            eligible, _ = is_brazil_remote_eligible(normalized)
+            if not eligible:
+                continue
 
         if (
             "data engineer" not in text
@@ -343,7 +411,63 @@ def find_jobs(
     return results[:max_results]
 
 
-def search_jobs(jobs, query=None, location=None, max_results=20, safe_search=False, max_age_days=MAX_JOB_AGE_DAYS):
+def find_jobs_with_fallback(
+    jobs: List[Dict],
+    query: str = "",
+    location: str = "",
+    max_results: int = 20,
+    safe_search: bool = True,
+    max_age_days: Optional[int] = None,
+    brazil_remote: bool = False,
+    windows: Tuple[int, ...] = FRESHNESS_WINDOWS_DAYS,
+    today: Optional[date] = None,
+) -> Tuple[List[Dict], int]:
+    """Search jobs starting at 24h, expanding progressively across windows if none match."""
+    if not safe_search:
+        window = max_age_days or MAX_JOB_AGE_DAYS
+        results = find_jobs(
+            jobs,
+            query=query,
+            location=location,
+            max_results=max_results,
+            safe_search=False,
+            max_age_days=window,
+            brazil_remote=brazil_remote,
+            today=today,
+        )
+        return results, window
+
+    if max_age_days is not None:
+        results = find_jobs(
+            jobs,
+            query=query,
+            location=location,
+            max_results=max_results,
+            safe_search=True,
+            max_age_days=max_age_days,
+            brazil_remote=brazil_remote,
+            today=today,
+        )
+        return results, max_age_days
+
+    for window in windows:
+        results = find_jobs(
+            jobs,
+            query=query,
+            location=location,
+            max_results=max_results,
+            safe_search=True,
+            max_age_days=window,
+            brazil_remote=brazil_remote,
+            today=today,
+        )
+        if results:
+            return results, window
+
+    return [], windows[-1]
+
+
+def search_jobs(jobs, query=None, location=None, max_results=20, safe_search=False, max_age_days=MAX_JOB_AGE_DAYS, brazil_remote=False):
     """Backward compatible wrapper around the new finder."""
     if not jobs:
         return []
@@ -355,6 +479,7 @@ def search_jobs(jobs, query=None, location=None, max_results=20, safe_search=Fal
         max_results=max_results,
         safe_search=safe_search,
         max_age_days=max_age_days,
+        brazil_remote=brazil_remote,
     )
 
 
@@ -433,6 +558,7 @@ def build_job_insights(job: Dict) -> Dict:
         str(job.get("description") or job.get("body") or ""),
         flags=re.IGNORECASE,
     )
+    is_br_remote, br_reason = is_brazil_remote_eligible(job)
     return {
         "fit": fit,
         "strengths": strengths,
@@ -442,6 +568,8 @@ def build_job_insights(job: Dict) -> Dict:
         "salary_signal": salary_match.group(0) if salary_match else "",
         "next_action": action,
         "matched_signals": matched,
+        "brazil_remote": is_br_remote,
+        "brazil_remote_reason": br_reason,
     }
 
 
@@ -501,8 +629,8 @@ def main():
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--draft", action="store_true")
     parser.add_argument("--reposted", action="store_true")
-    parser.add_argument("--max-age-days", type=int, default=MAX_JOB_AGE_DAYS,
-                        help="Only include trusted-source jobs posted within this many days.")
+    parser.add_argument("--max-age-days", type=int, default=None,
+                        help="Override freshness limit in days (default: progressive 24h -> 3d -> 7d).")
     parser.add_argument("--unsafe", action="store_true",
                         help="Disable freshness and trusted-source filtering.")
     parser.add_argument("--source-dir", default="", help="Optional folder containing JSON job files to auto-load.")
@@ -512,6 +640,8 @@ def main():
                         help="Do not save qualified results to qualified_jobs.json.")
     parser.add_argument("--qualified-file", default=QUALIFIED_DB_PATH,
                         help="File where qualified jobs are saved.")
+    parser.add_argument("--brazil-remote", "--remote-brazil", "--brazil-only", action="store_true",
+                        help="Keep only jobs that accept remote workers based in Brazil.")
     args = parser.parse_args()
 
     source_dir = args.source_dir or os.path.join(AQUI, "sources")
@@ -529,13 +659,14 @@ def main():
     if args.market:
         filtered = [job for job in filtered if args.market.lower() in (job.get("market") or "").lower()]
 
-    results = find_jobs(
+    results, used_window = find_jobs_with_fallback(
         filtered,
         query=args.query or "",
         location=args.location or "",
         max_results=args.max_results,
         safe_search=not args.unsafe,
         max_age_days=args.max_age_days,
+        brazil_remote=args.brazil_remote,
     )
     if not results:
         print("No jobs matched your current profile filters.")
@@ -556,6 +687,8 @@ def main():
 
     print(f"Top {len(results)} matches for Gabriel's data-engineering profile")
     print("=" * 72)
+    if not args.unsafe:
+        print(f"[*] Freshness window: {format_freshness_window(used_window)}")
     if not args.no_save:
         print(f"Saved {saved_count} qualified job(s) to {args.qualified_file}")
         print()
@@ -571,6 +704,8 @@ def main():
             f"{insights['freshness']} | tracking: {lifecycle}"
         )
         print(f"   strengths: {', '.join(insights['strengths']) or 'limited profile overlap'}")
+        if insights.get("brazil_remote"):
+            print(f"   brazil remote: eligible ({insights['brazil_remote_reason']})")
         if insights["gaps"]:
             print(f"   check: {', '.join(insights['gaps'])}")
         if insights["blockers"]:
@@ -584,3 +719,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

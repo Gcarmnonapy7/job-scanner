@@ -1,183 +1,57 @@
-# vagas-scanner — personal job finder for Gabriel Carmona
+# vagas-scanner
 
-This project was transformed into a personal job-finder for a Data Engineer profile.
-It is designed for international opportunities in Brazil, the United States, Canada,
-and Europe, with a focus on Microsoft Fabric, Azure, Python, SQL, ETL/ELT, and data
-platform roles.
+Lean Data Engineering job scanner and LinkedIn Easy Apply automation for Gabriel Carmona, focused on Microsoft Fabric, Azure, Python, SQL, and ETL/ELT roles in Brazil and Brazil-friendly international remote markets.
 
-The goal is not to depend on one ATS or one API. Instead, the system stores job
-metadata locally, tracks job lifecycle, and creates AI-ready context for resume tailoring.
+## Project Structure
 
-## Core purpose
+- `../resumes/`: Your English and Portuguese (PT-BR) PDF resumes (`Gabriel_Carmona_CV_Data_Engineer_EN.pdf` and `Gabriel_Carmona_CV_Data_Engineer.pdf`).
+- `profile.json`: Personal contact info, Avanade experience, languages (C1 English, Native Portuguese), and tech stack used by search scoring and Easy Apply forms.
+- `companies.txt`: Target company list for ATS board collection.
+- `jobs.json` / `qualified_jobs.json`: Local JSON job databases.
+- `.linkedin_session/`: Persistent Chrome browser profile.
+- `.env`: Optional local-only file (gitignored, `chmod 600`) storing `LINKEDIN_EMAIL` and `LINKEDIN_PASSWORD`.
 
-- collect jobs from any source you choose
-- normalize the metadata into a consistent format
-- rank jobs by fit for Gabriel's Data Engineer profile
-- track lifecycle: fresh, stale, reposted, draft, rejected
-- generate AI prompts to customize the resume for each role
+## Core Modules
 
-## Data model
+- `main.py`: Single CLI entry point (`collect`, `linkedin`, `search`, `health`, `auth`, `apply`, `copilot`).
+- `linkedin_auth.py`: Saves LinkedIn credentials locally in `.env` (`chmod 600`), signs in via Playwright if `.linkedin_session/` expires, and pauses on 2FA/checkpoints for manual completion in Chrome.
+- `collect_jobs.py` + `ats.py`: Collects public jobs from Greenhouse, Lever, Ashby, Recruitee, SmartRecruiters, Workable, and Personio.
+- `linkedin_scraper.py`: Collects public LinkedIn jobs enforcing progressive 24h -> 3 days -> 7 days freshness and health rules.
+- `search_jobs.py` + `remote_filter.py`: Ranks opportunities for Gabriel's profile and filters for Brazil-remote eligible roles (`--brazil-remote`).
+- `health_checker.py`: 0–100% quality audit covering freshness, stack fit, content completeness, scam/ghost screening, and `--purge-f` cleanup.
+- `linkedin_auto_apply.py` + `form_answers.py`: Hourly rate-limited LinkedIn Easy Apply runner (**1 PT-BR + 1 EN per hour**) that matches job language automatically to `../resumes/Gabriel_Carmona_CV_Data_Engineer.pdf` (PT-BR) and `../resumes/Gabriel_Carmona_CV_Data_Engineer_EN.pdf` (EN) (`--dry-run` default, `--auto` to submit).
+- `linkedin_copilot.py`: Interactive Chrome Co-Pilot that auto-selects your PT-BR or EN PDF resume, pre-fills Easy Apply forms for manual review, or saves roles to your LinkedIn account.
 
-Jobs are stored as JSON records in `jobs.json`.
-Each record includes:
+## Quick Commands
 
-- id
-- title
-- company
-- location
-- url
-- source
-- status
-- reposted
-- posted_at
-- scraped_at
-- description
-- days_since_first_seen
-- is_draft
-
-## Search behavior
-
-The project is intentionally metadata-first, not scraping-first.
-It helps you:
-
-- keep a 14-day lifecycle for opportunities
-- identify reposted or stale jobs
-- filter by market and role type
-- focus on Fabric/Azure/ETL/Data Platform roles
-- build AI prompts for tailored resumes
-
-## Usage
-
-Use `main.py` as the single entry point:
+Run from `/home/gabrielcarmonapy/Desktop/jobs_scanner` (or inside `vagas-scanner/`):
 
 ```bash
-cd /home/gabrielcarmonapy/Desktop/jobs_scanner/vagas-scanner
-python3 main.py --all
-python3 main.py search "fabric" --market europe
-python3 main.py collect --companies companies.txt
-python3 main.py linkedin --keyword "data engineer" --location "Brazil" --limit 20
-python3 main.py session --latest
-python3 main.py session --url "https://br.linkedin.com/jobs/view/..."
+# Interactive menu
+./run.sh
+
+# Configure LinkedIn credentials locally (.env, chmod 600) & verify sign-in
+./run.sh auth
+./run.sh auth --check
+./run.sh auth --test-login
+
+# Collect jobs from ATS boards & LinkedIn
+./run.sh collect --companies companies.txt
+./run.sh linkedin --keyword "data engineer" --location "Brazil" --limit 20
+
+# Search & filter for Brazil remote roles
+./run.sh search "data engineer" --brazil-remote
+./run.sh search "fabric" --market europe
+
+# Audit job health & purge F-tier roles
+./run.sh health --file qualified_jobs.json
+./run.sh clean qualified_jobs.json
+
+# LinkedIn Chrome Co-Pilot (review before submit) or Auto-Apply (1 PT-BR + 1 EN / hour)
+./run.sh copilot --min-score 60
+./run.sh apply --cycles 1 --dry-run
+./run.sh apply --cycles 3 --auto
+
+# Run unit tests
+./run.sh test
 ```
-
-The default search output is an actionable shortlist. For every result it shows
-the fit level, score, matching strengths, missing signals to check, eligibility
-blockers, posting freshness, salary signal (when present), and a recommended next
-action. Every promising result without an eligibility blocker is also saved,
-without duplicates, in `qualified_jobs.json`. Use `--no-save` to disable this,
-or `--qualified-file PATH` to choose another file. Use JSON when piping results
-into another tool:
-
-```bash
-python3 main.py search --all --unsafe --json > shortlist.json
-```
-
-The default command is search, so `python3 main.py --all` and
-`python3 main.py search --all` are equivalent. The existing scripts remain
-available for direct use.
-
-For the complete command reference, including collection, ATS inspection,
-tracking, triage, and dossier tools, see
-[docs/COMMANDS.md](docs/COMMANDS.md).
-
-For direct search usage:
-
-```bash
-cd /home/gabrielcarmonapy/Desktop/jobs_scanner/vagas-scanner
-python3 search_jobs.py "fabric"
-python3 search_jobs.py "azure" --location europe
-python3 search_jobs.py "data engineer" --market europe
-python3 search_jobs.py --all
-python3 search_jobs.py --draft
-python3 search_jobs.py --reposted
-```
-
-By default, search applies a safety filter: only jobs from recognized ATS/job APIs
-are shown, and the `posted_at` date must be between today and 14 days ago. Adjust
-the window with `--max-age-days N`, or use `--unsafe` only when reviewing legacy
-or manually imported records that do not have trustworthy source/date metadata.
-
-## Lifecycle rules
-
-- Fresh: job seen within the last 14 days and not reposted
-- Reposted: job has been seen again after being previously tracked
-- Draft: still under review, not ready to apply
-- Stale: over 14 days and no recent action
-
-## LinkedIn scraper with health rules
-
-Collect active LinkedIn jobs enforcing strict project health rules (14-day freshness window, location eligibility, blocker screening, non-data keyword filtering, and deduplication):
-
-```bash
-python3 main.py linkedin --keyword "data engineer" --location "Brazil" --limit 20
-python3 main.py linkedin --keyword "fabric" --location "Europe" --remote
-python3 main.py linkedin --companies companies.txt --keyword "data engineer"
-```
-
-## AI resume tailoring session
-
-Run an interactive AI session (`main.py session` or `ai_session.py`) that deeply analyzes any job posting against Gabriel's profile, identifies tech matches and gaps, and synthesizes an ATS-optimized, high-impact tailored resume (Markdown & HTML), cover letter, and application insights:
-
-```bash
-# Pick the highest-fit job automatically
-python3 main.py session --latest
-
-# Analyze and tailor for a specific LinkedIn or ATS URL
-python3 main.py session --url "https://br.linkedin.com/jobs/view/4429540976"
-
-# Select from database by ID or interactive menu
-python3 main.py session --job-id "linkedin-4462084124"
-python3 main.py session
-```
-
-Artifacts are exported to `tailored_resumes/<company>--<role>/` containing:
-- `resume.md`: ATS-optimized tailored resume
-- `resume.html`: print-ready, 1-page PDF-optimized HTML resume
-- `cover_letter.md`: custom narrative pitch
-- `analysis.json`: structured skills matching and gap assessment
-- `agent_prompt.md`: AI agent pairing prompt for further refinement
-
-## Target profile
-
-This project is aligned with a Data Engineer profile that includes:
-
-- Python
-- SQL
-- Microsoft Fabric
-- Azure
-- Power BI
-- ETL / ELT
-- Data Pipelines
-- Data Platform and governance
-- international opportunities
-
-## V0.1 collector with PostgreSQL
-
-The collector can persist the same normalized records to PostgreSQL while
-continuing to write `jobs.json` locally. This keeps raw job descriptions
-available for later AI enrichment and makes repeated collections idempotent.
-
-```bash
-cd /home/gabrielcarmonapy/Desktop/jobs_scanner/vagas-scanner
-createdb jobs_scanner
-psql "$DATABASE_URL" -f schema.sql
-pip install -r requirements.txt
-python3 main.py collect \
-  --companies companies.txt \
-  --keyword "data engineer" \
-  --location "São Paulo" \
-  --postgres-url "$DATABASE_URL"
-```
-
-`DATABASE_URL` is optional. Without it, collection remains JSON-only as before.
-The PostgreSQL table uses `(source, external_id)` for duplicate detection and
-updates existing records when a later collection sees the same posting.
-
-AI enrichment is intentionally a separate next step: it can read
-`jobs.description` and write structured fields such as seniority, skills,
-work mode, and employment type without coupling the collector to a model
-runtime.
-
-## License
-
-MIT.
